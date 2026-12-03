@@ -85,7 +85,7 @@ public class GuardService extends Service {
     private long lastBlock, lastFocus;
 
     // 네트워크 스레드 전용
-    private long lastPoll, lastStatus, lastSeen, lastLinkTs, lastCapReq, lastVpnCheck;
+    private long lastPoll, lastStatus, lastSeen, lastLinkTs, lastCapReq, lastVpnCheck, lastMsgTs;
     private volatile boolean statusDirty = true;
     private volatile String curApp = "", curPkg = "";
 
@@ -315,6 +315,14 @@ public class GuardService extends Service {
         }
     }
 
+    /** 선생님이 보낸 메시지(경고·칭찬 등)를 6초 동안 화면 가득 보여 준다. */
+    private void showMsg(String icon, String text) {
+        if (sLock) return;   // 잠금 중이면 잠금 화면이 우선
+        Store.log(this, "💬 선생님 메시지: " + text);
+        Overlay.MAIN.show(this, "msg:" + System.nanoTime(), icon, text,
+                (sessTeacher.isEmpty() ? "" : sessTeacher + " ") + "선생님이 보낸 메시지", 6);
+    }
+
     private void askCapture() {
         if (CaptureService.running) return;
         try {
@@ -407,6 +415,20 @@ public class GuardService extends Service {
                 }
             }
         }
+        JSONObject msg = s.optJSONObject("msg");
+        if (msg != null) {
+            long ts = msg.optLong("ts");
+            if (ts > lastMsgTs) {
+                lastMsgTs = ts;
+                String to = msg.optString("to", "all");
+                boolean recent = System.currentTimeMillis() - ts < 60_000;   // 늦게 연결된 태블릿에 지난 메시지가 뜨지 않게
+                if (recent && ("all".equals(to) || Arrays.asList(to.split(",")).contains(Store.num(this)))) {
+                    final String text = msg.optString("text", "");
+                    final String icon = msg.optString("icon", "⚠️");
+                    if (!text.isEmpty()) main.post(new Runnable() { public void run() { showMsg(icon, text); } });
+                }
+            }
+        }
         long capReq = s.optLong("captureReq");
         if (capReq > lastCapReq) {
             lastCapReq = capReq;
@@ -420,6 +442,7 @@ public class GuardService extends Service {
         sessTeacher = s.optString("teacherName", "");
         sessActive = true;
         lastLinkTs = 0;
+        lastMsgTs = 0;
         lastCapReq = s.optLong("captureReq");
         statusDirty = true;
         main.post(new Runnable() {

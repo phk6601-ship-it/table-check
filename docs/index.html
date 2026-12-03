@@ -207,6 +207,7 @@
             <button id="btnLinkSel">선택 학생에게</button>
           </div>
           <button class="toggle" id="tgFocus" title="학생이 다른 앱으로 나가면 보낸 링크 화면으로 되돌려요">🎯 집중 모드</button>
+          <button id="btnMsg" title="선택한 학생(없으면 전체) 태블릿에 메시지를 6초 동안 크게 띄워요">💬 메시지 보내기</button>
         </div>
         <div class="tips">
           💡 <b>유튜브 링크</b>는 유튜브를 차단 중이어도 열려요 · <b>🎯 집중 모드</b>를 켜면 다른 앱으로 나간 학생을 보낸 링크로 되돌려요 · 창을 닫은 학생이 있으면 <b>같은 링크를 다시 보내면</b> 돼요 · 몇 명만 보내려면 칸 왼쪽 위 ☐ 체크
@@ -235,8 +236,29 @@
       <span class="spacer"></span>
       <button id="btnLiveClose" class="primary">닫기</button>
     </div>
+    <div class="form-row" id="liveMsgRow">
+      <span class="muted">이 학생에게:</span>
+    </div>
     <img id="liveImg" class="live-img" alt="">
     <div class="muted" style="margin-top:8px;font-size:13px">학생 태블릿에는 「👀 선생님이 화면을 보고 있어요」가 표시돼요. 닫으면 바로 평소(10초 사진)로 돌아가요.</div>
+  </div>
+</div>
+
+<!-- 메시지 보내기 -->
+<div id="mMsg" class="modal hidden">
+  <div class="sheet" style="max-width:620px">
+    <div class="top">
+      <h2>💬 메시지 보내기</h2>
+      <span class="spacer"></span>
+      <button id="btnMsgClose">닫기</button>
+    </div>
+    <p class="muted" id="msgTarget"></p>
+    <div class="form-row" id="msgPresets"></div>
+    <div class="form-row">
+      <input id="msgText" maxlength="60" placeholder="직접 쓰기 (60자 이내)" style="flex:1">
+      <button class="primary" id="btnMsgSend">보내기</button>
+    </div>
+    <p class="muted" style="font-size:13px">학생 태블릿 화면 가득 6초 동안 떠요. 잠금 중인 태블릿에는 뜨지 않아요.</p>
   </div>
 </div>
 
@@ -268,6 +290,11 @@
       <li><b>유튜브 링크</b>는 유튜브 차단 중이어도 그 영상은 열려요.</li>
       <li><b>🎯 집중 모드</b>: 링크를 보낸 뒤 켜면, 다른 앱으로 나간 학생을 보낸 링크 화면으로 되돌려요.</li>
       <li>창을 닫은 학생이 있으면 같은 링크를 다시 보내면 돼요.</li>
+    </ul>
+    <h3>메시지(경고) 보내기</h3>
+    <ul>
+      <li><b>💬 메시지 보내기</b>: 칸 왼쪽 위 ☐로 고른 학생에게(아무도 안 고르면 전체) 메시지를 6초 동안 화면 가득 띄워요.</li>
+      <li>학생 칸을 눌러 실시간 보기 창을 열면, 그 학생에게 바로 보내는 버튼도 있어요.</li>
     </ul>
     <h3>화면 보기</h3>
     <ul>
@@ -742,6 +769,55 @@ $("#btnLinkSel").onclick = () => sendLink("sel");
 $("#linkUrl").addEventListener("keydown", e => { if (e.key === "Enter") sendLink("all"); });
 $("#btnCapReq").onclick = () => { update(sref(), { captureReq: now() }); toast("화면 공유가 꺼진 태블릿에 다시 요청했어요."); };
 
+/* 메시지(경고) 보내기 */
+const MSG_PRESETS = [
+  ["⚠️", "수업에 집중하세요"],
+  ["✋", "지금 하던 것을 멈추세요"],
+  ["📵", "태블릿을 내려놓고 앞을 보세요"],
+  ["👏", "잘하고 있어요!"]
+];
+async function sendMsg(icon, text, toNums) {
+  text = String(text || "").trim();
+  if (!text) { toast("메시지를 입력해 주세요."); return false; }
+  const to = toNums && toNums.length ? toNums.join(",") : "all";
+  await update(sref(), { msg: { icon, text, ts: now(), to } });
+  const who = to === "all" ? "전체" : toNums.map(n => `${n}번 ${rosterOf(cur)[n] || ""}`).join(", ");
+  addEvent("💬 " + who, `${icon} ${text}`, now(), false);
+  toast(`${who}에게 보냈어요.`);
+  return true;
+}
+function openMsg() {
+  const nums = [...selected];
+  $("#msgTarget").textContent = nums.length
+    ? `보낼 학생: ${nums.map(n => `${n}번 ${rosterOf(cur)[n] || ""}`).join(", ")}`
+    : "고른 학생이 없어서 반 전체에 보내요. (몇 명만 보내려면 칸 왼쪽 위 ☐를 먼저 체크하세요)";
+  const box = $("#msgPresets"); box.innerHTML = "";
+  for (const [icon, text] of MSG_PRESETS) {
+    const b = document.createElement("button"); b.textContent = `${icon} ${text}`;
+    b.onclick = async () => { if (await sendMsg(icon, text, nums)) $("#mMsg").classList.add("hidden"); };
+    box.appendChild(b);
+  }
+  $("#msgText").value = "";
+  $("#mMsg").classList.remove("hidden");
+  setTimeout(() => $("#msgText").focus(), 50);
+}
+$("#btnMsg").onclick = openMsg;
+$("#btnMsgClose").onclick = () => $("#mMsg").classList.add("hidden");
+$("#mMsg").onclick = e => { if (e.target.id === "mMsg") $("#mMsg").classList.add("hidden"); };
+$("#btnMsgSend").onclick = async () => { if (await sendMsg("💬", $("#msgText").value, [...selected])) $("#mMsg").classList.add("hidden"); };
+$("#msgText").addEventListener("keydown", e => { if (e.key === "Enter") $("#btnMsgSend").click(); });
+function fillLiveMsgRow(n) {
+  const row = $("#liveMsgRow"); row.innerHTML = '<span class="muted">이 학생에게:</span>';
+  for (const [icon, text] of MSG_PRESETS) {
+    const b = document.createElement("button"); b.textContent = `${icon} ${text}`;
+    b.onclick = () => sendMsg(icon, text, [n]);
+    row.appendChild(b);
+  }
+  const c = document.createElement("button"); c.textContent = "💬 직접 쓰기";
+  c.onclick = () => { const t = prompt(`${n}번에게 보낼 메시지 (60자 이내)`, ""); if (t) sendMsg("💬", t.slice(0, 60), [n]); };
+  row.appendChild(c);
+}
+
 /* 자동 종료·타이머 */
 setInterval(() => {
   if (!me) return;
@@ -761,6 +837,7 @@ function openLive(n) {
   $("#liveTitle").textContent = `${n}번 ${name}`;
   const th = thumbs[n];
   $("#liveImg").src = th && th.img ? "data:image/jpeg;base64," + th.img : "";
+  fillLiveMsgRow(n);
   $("#mLive").classList.remove("hidden");
   update(sref(), { liveNum: String(n) });
   if (liveUnsub) liveUnsub();
@@ -777,7 +854,7 @@ function closeLive(write = true) {
 }
 $("#btnLiveClose").onclick = () => closeLive(true);
 $("#mLive").onclick = e => { if (e.target.id === "mLive") closeLive(true); };
-document.addEventListener("keydown", e => { if (e.key === "Escape") { closeLive(true); $("#mAdmin").classList.add("hidden"); $("#mHelp").classList.add("hidden"); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeLive(true); $("#mAdmin").classList.add("hidden"); $("#mHelp").classList.add("hidden"); $("#mMsg").classList.add("hidden"); } });
 
 /* ───────── 관리 ───────── */
 $("#btnAdmin").onclick = () => { $("#mAdmin").classList.remove("hidden"); openAdminTab("roster"); };
