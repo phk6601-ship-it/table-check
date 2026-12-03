@@ -41,6 +41,8 @@ public class GuardService extends Service {
     private UsageStatsManager usm;
     private long lastQuery;
     private String fg = "";
+    private String lastNormal = null;   // 유튜브를 열기 직전에 쓰던 앱
+    private String homePkg = null;
     private long lastBlock;
 
     private final Runnable poll = new Runnable() {
@@ -68,6 +70,12 @@ public class GuardService extends Service {
             return;
         }
         usm = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
+        try {
+            android.content.pm.ResolveInfo ri = getPackageManager().resolveActivity(
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+            if (ri != null && ri.activityInfo != null) homePkg = ri.activityInfo.packageName;
+        } catch (Exception ignored) {}
         lastQuery = System.currentTimeMillis() - 10_000;
         running = true;
         instance = this;
@@ -93,10 +101,15 @@ public class GuardService extends Service {
             // MOVE_TO_FOREGROUND(=ACTIVITY_RESUMED): 화면 앞으로 나온 앱
             if (e.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND) top = e.getPackageName();
         }
-        if (top != null && !IGNORE.contains(top) && !top.equals(getPackageName()) && !top.equals(fg)) {
+        if (top != null && !IGNORE.contains(top) && !top.equals(fg)) {
             fg = top;
-            Store.log(this, "📱 " + Store.label(this, top));
-            if (YT_APPS.contains(top)) Store.log(this, "⚠️ 유튜브 앱 열림");
+            boolean mine = top.equals(getPackageName());
+            if (!mine) Store.log(this, "📱 " + Store.label(this, top));
+            if (YT_APPS.contains(top)) {
+                Store.log(this, "⚠️ 유튜브 앱 열림");
+            } else if (!top.equals(homePkg)) {
+                lastNormal = top;   // 돌아갈 앱으로 기억 (홈 화면·유튜브 제외)
+            }
         }
         if (YT_APPS.contains(fg) && Store.blockOn(this)) block();
     }
@@ -105,15 +118,32 @@ public class GuardService extends Service {
         long now = System.currentTimeMillis();
         if (now - lastBlock < 2000) return;
         lastBlock = now;
+
+        // 유튜브를 열기 직전에 쓰던 앱으로 되돌리고, 없으면 홈 화면으로
+        String backTo = null;
+        Intent back = null;
+        if (lastNormal != null) {
+            back = getPackageManager().getLaunchIntentForPackage(lastNormal);
+            if (back != null) backTo = lastNormal;
+        }
+        if (back == null) {
+            back = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        }
+        back.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
-            Intent home = new Intent(Intent.ACTION_MAIN)
-                    .addCategory(Intent.CATEGORY_HOME)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(home);
-        } catch (Exception ignored) {}
-        Store.log(this, "🚫 차단: 유튜브 앱");
+            startActivity(back);
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                backTo = null;
+            } catch (Exception ignored) {}
+        }
+        String where = backTo != null ? Store.label(this, backTo) : "홈 화면";
+        Store.log(this, "🚫 차단: 유튜브 앱 → " + where + "(으)로 돌아감");
         Overlay.show(this, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                "🚫", "수업 중에는 유튜브를 볼 수 없어요", "선생님 설정으로 차단되었어요", 3);
+                "🚫", "수업 중에는 유튜브를 볼 수 없어요",
+                backTo != null ? "하던 화면(" + where + ")으로 돌아갈게요" : "선생님 설정으로 차단되었어요", 3);
     }
 
     void showLock(int seconds) {
