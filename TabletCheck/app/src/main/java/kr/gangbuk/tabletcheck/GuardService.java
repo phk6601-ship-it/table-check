@@ -7,6 +7,7 @@ import android.app.usage.UsageEvents;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
@@ -46,7 +47,8 @@ public class GuardService extends Service {
     static volatile boolean browserFg;
     static volatile String sessTeacher = "";
     private static volatile long sessEndsAt, sessStartedAt;
-    private static volatile boolean sLock, sBlockYt, sBlockAi, sFocus;
+    private static volatile boolean sLock, sBlockYt, sBlockAi, sFocus, sBlockGame, sAllowOnly;
+    private static volatile Set<String> sAllowSet = new HashSet<>();
     private static volatile String sLockMsg = "", sLiveNum = null;
 
     private static final Set<String> YT_APPS = new HashSet<>(Arrays.asList(
@@ -61,6 +63,21 @@ public class GuardService extends Service {
             "chatgpt", "gemini", "grok", "claude", "perplexity", "copilot",
             "deepseek", "뤼튼", "wrtn", "콴다", "qanda", "gauth"};
 
+    // 대표 게임 앱 (앱 정보의 '게임' 분류로도 함께 판단)
+    private static final Set<String> GAME_APPS = new HashSet<>(Arrays.asList(
+            "com.roblox.client", "com.supercell.brawlstars", "com.supercell.clashroyale",
+            "com.supercell.clashofclans", "com.mojang.minecraftpe", "com.pubg.krmobile", "com.tencent.ig",
+            "com.innersloth.spacemafia", "com.kiloo.subwaysurf", "com.nexon.kart", "com.devsisters.ck",
+            "com.devsisters.gb", "com.nianticlabs.pokemongo", "com.nexon.maplem.global", "com.nexon.bluearchive",
+            "com.sandboxol.blockymods", "com.miHoYo.GenshinImpact", "com.dts.freefireth", "com.fingersoft.hillclimb",
+            "com.outfit7.mytalkingtomfriends", "com.king.candycrushsaga", "io.voodoo.paper2",
+            "com.ea.gp.fifamobile", "com.nexon.fo4m", "com.netmarble.mherosgb"));
+
+    private static final String[] GAME_KEYWORDS = {
+            "로블록스", "roblox", "브롤스타즈", "brawl stars", "클래시", "clash", "마인크래프트", "minecraft",
+            "배틀그라운드", "pubg", "포트나이트", "fortnite", "쿠키런", "카트라이더", "메이플스토리", "어몽어스", "among us",
+            "서브웨이 서퍼", "subway surfers", "프리 파이어", "free fire", "원신", "genshin"};
+
     private static final Set<String> IGNORE = new HashSet<>(Arrays.asList(
             "com.android.systemui", "com.samsung.android.honeyboard",
             "com.google.android.inputmethod.latin", "com.sec.android.inputmethod", "android",
@@ -70,6 +87,7 @@ public class GuardService extends Service {
     private ScheduledExecutorService net;
     private UsageStatsManager usm;
     private final Map<String, Boolean> aiCache = new HashMap<>();
+    private final Map<String, Boolean> gameCache = new HashMap<>();
     private final Set<String> browsers = new HashSet<>(Arrays.asList(
             "com.android.chrome", "com.sec.android.app.sbrowser", "com.sec.android.app.sbrowser.beta",
             "com.naver.whale", "com.microsoft.emmx", "org.mozilla.firefox", "com.brave.browser",
@@ -82,11 +100,13 @@ public class GuardService extends Service {
     private String fg = "";
     private String lastNormal, homePkg, linkPkg;
     private boolean ytAllowed;
-    private long lastBlock, lastFocus;
+    private long lastBlock, lastFocus, lastHand;
+    private volatile long handSentUntil;
 
     // 네트워크 스레드 전용
     private long lastPoll, lastStatus, lastSeen, lastLinkTs, lastCapReq, lastVpnCheck, lastMsgTs;
     private volatile boolean statusDirty = true;
+    private volatile boolean handPending, appsPending;
     private volatile String curApp = "", curPkg = "";
 
     // ───────────────────────── 생명주기 ─────────────────────────
@@ -186,12 +206,24 @@ public class GuardService extends Service {
         if (live) Overlay.CHIP.chip(this, "👀 선생님이 화면을 보고 있어요");
         else Overlay.CHIP.hide();
 
+        // ✋ 질문 버튼 (수업 중, 잠금이 아닐 때)
+        if (act && !sLock) {
+            boolean sent = System.currentTimeMillis() < handSentUntil;
+            Overlay.HAND.button(this, sent ? "✋ 보냈어요" : "✋ 질문", sent ? 0xE615803D : 0xD92563EB, handTap);
+        } else {
+            Overlay.HAND.hide();
+        }
+
         if (!act || sLock) return;
 
-        if (YT_APPS.contains(fg) && sBlockYt && !ytAllowed) {
+        if (sAllowOnly && !allowedNow(fg)) {
+            block("허용하지 않은 앱(" + Store.label(this, fg) + ")", "✅", "지금은 선생님이 허용한 앱만 쓸 수 있어요");
+        } else if (YT_APPS.contains(fg) && sBlockYt && !ytAllowed) {
             block("유튜브 앱", "🚫", "수업 중에는 유튜브를 볼 수 없어요");
         } else if (isAiApp(fg) && sBlockAi) {
             block("AI 앱(" + Store.label(this, fg) + ")", "🤖", "AI 앱은 선생님이 허용할 때만 쓸 수 있어요");
+        } else if (sBlockGame && isGame(fg)) {
+            block("게임(" + Store.label(this, fg) + ")", "🎮", "수업 중에는 게임을 할 수 없어요");
         } else if (sFocus && linkPkg != null && !fg.isEmpty() && !fg.equals(linkPkg)
                 && !fg.equals(getPackageName()) && !IGNORE.contains(fg)) {
             focusBack();
@@ -224,12 +256,77 @@ public class GuardService extends Service {
         } else if (isAiApp(top)) {
             // 차단 중이면 block()에서 알림
             if (activeNow() && !sBlockAi) event("🤖 AI 앱 사용: " + label);
+        } else if (isGame(top)) {
+            if (activeNow() && !sBlockGame && !sAllowOnly) event("🎮 게임 사용: " + label);
         } else if (!top.equals(homePkg) && !browsers.contains(top)) {
             lastNormal = top;
         }
     }
 
     static boolean aiBlockOn() { return activeNow() && sBlockAi; }
+
+    /** 허용 앱만 모드에서 지금 앱을 써도 되는지 */
+    private boolean allowedNow(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return true;
+        if (IGNORE.contains(pkg) || pkg.equals(getPackageName()) || pkg.equals(homePkg)) return true;
+        if (linkPkg != null && pkg.equals(linkPkg)) return true;   // 선생님이 보낸 링크를 연 앱
+        return sAllowSet.contains(pkg);
+    }
+
+    boolean isGame(String pkg) {
+        if (pkg == null || pkg.isEmpty() || pkg.equals(homePkg)) return false;
+        if (GAME_APPS.contains(pkg)) return true;
+        Boolean c = gameCache.get(pkg);
+        if (c != null) return c;
+        boolean game = false;
+        try {
+            ApplicationInfo ai = getPackageManager().getApplicationInfo(pkg, 0);
+            game = ai.category == ApplicationInfo.CATEGORY_GAME;
+        } catch (Exception ignored) {}
+        if (!game) {
+            String label = Store.label(this, pkg).toLowerCase(Locale.ROOT);
+            for (String k : GAME_KEYWORDS) if (label.contains(k)) { game = true; break; }
+        }
+        gameCache.put(pkg, game);
+        return game;
+    }
+
+    private final Runnable handTap = new Runnable() {
+        @Override public void run() { raiseHand(); }
+    };
+
+    /** ✋ 질문: 선생님 화면에 알림 + 칸에 표시 */
+    void raiseHand() {
+        if (!activeNow()) return;
+        long now = System.currentTimeMillis();
+        if (now - lastHand < 10_000) return;
+        lastHand = now;
+        handSentUntil = now + 8000;
+        handPending = true;
+        event("✋ 질문 있어요");
+    }
+
+    static boolean handSentRecently() {
+        GuardService g = instance;
+        return g != null && System.currentTimeMillis() < g.handSentUntil;
+    }
+
+    /** 주소창에서 게임 사이트를 읽었을 때 (메인 스레드) */
+    void onGameSite(String domain) {
+        if (!activeNow() || !browserFg) return;
+        if (!sBlockGame && !sAllowOnly) { event("🎮 게임 사이트 사용: " + domain); return; }
+        if (sLock) return;
+        long now = System.currentTimeMillis();
+        if (now - lastBlock < 2000) return;
+        lastBlock = now;
+        try {
+            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception ignored) {}
+        event("🎮 게임 사이트 차단: " + domain);
+        Overlay.MAIN.show(this, "block", "🎮", "수업 중에는 게임을 할 수 없어요",
+                domain + " · 브라우저를 닫고 수업 화면으로 돌아가세요", 4);
+    }
 
     /** CaptureService가 주소창에서 AI 사이트 주소를 읽었을 때 (메인 스레드에서 호출) */
     void onAiSite(String domain) {
@@ -268,6 +365,8 @@ public class GuardService extends Service {
         String backTo = null;
         Intent back = null;
         String target = linkPkg != null ? linkPkg : lastNormal;   // 선생님이 보낸 링크 화면이 있으면 그쪽으로
+        if (target != null && sAllowOnly && !allowedNow(target)) target = null;
+        if (target != null && target.equals(fg)) target = null;
         if (target != null) {
             back = getPackageManager().getLaunchIntentForPackage(target);
             if (back != null) backTo = target;
@@ -359,6 +458,9 @@ public class GuardService extends Service {
             pollSession();
         }
 
+        if (sessActive && handPending) pushHand();
+        if (sessActive && appsPending) pushApps();
+
         if (sessActive) {
             if ((statusDirty && now - lastStatus >= 2000) || now - lastStatus >= Cfg.STATUS_MS) pushStatus();
             flushEvents();
@@ -401,6 +503,11 @@ public class GuardService extends Service {
         sBlockYt = s.optBoolean("blockYt");
         sBlockAi = s.optBoolean("blockAi");
         sFocus = s.optBoolean("focus");
+        sBlockGame = s.optBoolean("blockGame");
+        sAllowOnly = s.optBoolean("allowOnly");
+        Set<String> allow = new HashSet<>();
+        for (String a : s.optString("allowApps", "").split(",")) if (!a.trim().isEmpty()) allow.add(a.trim());
+        sAllowSet = allow;
         sLiveNum = s.isNull("liveNum") ? null : s.optString("liveNum", null);
 
         JSONObject link = s.optJSONObject("link");
@@ -443,6 +550,7 @@ public class GuardService extends Service {
         sessActive = true;
         lastLinkTs = 0;
         lastMsgTs = 0;
+        appsPending = true;
         lastCapReq = s.optLong("captureReq");
         statusDirty = true;
         main.post(new Runnable() {
@@ -461,12 +569,15 @@ public class GuardService extends Service {
         sLock = false;
         sLiveNum = null;
         sFocus = false;
+        sAllowOnly = false;
+        sBlockGame = false;
         main.post(new Runnable() {
             @Override public void run() {
                 DnsVpnService.blockAiNow = false;
                 CaptureService.live = false;
                 Overlay.MAIN.hide();
                 Overlay.CHIP.hide();
+                Overlay.HAND.hide();
                 linkPkg = null;
                 ytAllowed = false;
                 stopService(new Intent(GuardService.this, CaptureService.class));
@@ -500,12 +611,36 @@ public class GuardService extends Service {
                     .put("model", Build.MODEL)
                     .put("ts", Fb.serverTs())
                     .put("seen", Fb.serverTs());
-            Fb.db(this, "PUT", statusPath(), st.toString());
+            Fb.db(this, "PATCH", statusPath(), st.toString());
             statusDirty = false;
             lastStatus = System.currentTimeMillis();
         } catch (Exception ignored) {
             lastStatus = System.currentTimeMillis() - Cfg.STATUS_MS + 5000;   // 5초 뒤 다시 시도
         }
+    }
+
+    private void pushHand() {
+        try {
+            Fb.db(this, "PATCH", statusPath(), new JSONObject().put("hand", Fb.serverTs()).toString());
+            handPending = false;
+        } catch (Exception ignored) {}
+    }
+
+    /** 이 태블릿에 깔린 앱 목록 (선생님이 '허용 앱'을 고를 때 씀). 수업마다 한 번. */
+    private void pushApps() {
+        try {
+            JSONObject apps = new JSONObject();
+            PackageManager pm = getPackageManager();
+            for (ResolveInfo ri : pm.queryIntentActivities(
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+                if (ri.activityInfo == null) continue;
+                String pkg = ri.activityInfo.packageName;
+                if (pkg.equals(getPackageName())) continue;
+                apps.put(pkg.replace('.', ','), String.valueOf(ri.loadLabel(pm)));
+            }
+            Fb.db(this, "PATCH", statusPath(), new JSONObject().put("apps", apps).toString());
+            appsPending = false;
+        } catch (Exception ignored) {}
     }
 
     private void pushSeen() {

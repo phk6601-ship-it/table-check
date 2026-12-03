@@ -19,11 +19,11 @@ import java.util.concurrent.TimeUnit;
 final class AiSiteReader {
     private TextRecognizer rec;
 
-    /** 찾으면 사이트 주소, 없으면 null */
-    String find(Bitmap b) throws Exception {
+    /** 그림 속 글자 (태블릿 안에서만 읽음) */
+    String readText(Bitmap b) throws Exception {
         if (rec == null) rec = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         Text t = Tasks.await(rec.process(InputImage.fromBitmap(b, 0)), 4, TimeUnit.SECONDS);
-        return AiSites.match(t.getText());
+        return t.getText();
     }
 
     void close() {

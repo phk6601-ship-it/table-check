@@ -166,14 +166,21 @@ public class CaptureService extends Service {
         if (top == null) return;
         try {
             if (reader2 == null) reader2 = new AiSiteReader();
-            String hit = reader2.find(top);
-            if (hit == null && bottom != null) hit = reader2.find(bottom);
-            if (hit != null) {
-                final String d = hit;
+            String text = reader2.readText(top);
+            String ai = AiSites.match(text), game = AiSites.matchGame(text);
+            if (ai == null && game == null && bottom != null) {
+                text = reader2.readText(bottom);
+                ai = AiSites.match(text);
+                game = AiSites.matchGame(text);
+            }
+            final String fa = ai, fg = game;
+            if (fa != null || fg != null) {
                 main.post(new Runnable() {
                     @Override public void run() {
                         GuardService g = GuardService.instance;
-                        if (g != null) g.onAiSite(d);
+                        if (g == null) return;
+                        if (fa != null) g.onAiSite(fa);
+                        else g.onGameSite(fg);
                     }
                 });
             }

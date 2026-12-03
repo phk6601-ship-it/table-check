@@ -20,12 +20,24 @@ final class AiSites {
             "character.ai", "poe.com", "chat.mistral.ai"
     };
 
-    static String match(String raw) {
+    // 웹 게임 사이트
+    static final String[] GAME_SITES = {
+            "poki.com", "crazygames.com", "y8.com", "friv.com", "miniclip.com", "kizi.com",
+            "coolmathgames.com", "roblox.com", "now.gg", "gamepix.com", "agame.com", "armorgames.com",
+            "1001games.com", "gameflare.com", "silvergames.com", "io-games.zone", "slither.io",
+            "krunker.io", "shellshock.io", "zombsroyale.io", "skribbl.io"
+    };
+
+    static String match(String raw) { return matchIn(SITES, raw); }
+
+    static String matchGame(String raw) { return matchIn(GAME_SITES, raw); }
+
+    private static String matchIn(String[] list, String raw) {
         if (raw == null || raw.isEmpty()) return null;
         String s = raw.toLowerCase(Locale.ROOT).replaceAll("\\s+", "").replace(',', '.');
         // 글자 인식이 자주 헷갈리는 모양 보정: rn→m, 0→o, 1/|→l
         String t = s.replace("rn", "m").replace('0', 'o').replace('|', 'l');
-        for (String d : SITES) {
+        for (String d : list) {
             if (s.contains(d) || t.contains(d)) return d;
         }
         return null;

@@ -21,6 +21,7 @@ import android.widget.TextView;
 final class Overlay {
     static final Overlay MAIN = new Overlay();
     static final Overlay CHIP = new Overlay();
+    static final Overlay HAND = new Overlay();
 
     private static final Handler H = new Handler(Looper.getMainLooper());
     private View view;
@@ -100,6 +101,40 @@ final class Overlay {
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         lp.y = 70;
+        try {
+            wm.addView(t, lp);
+            view = t;
+            key = k;
+            return true;
+        } catch (Exception e) {
+            view = null;
+            return false;
+        }
+    }
+
+    /** 화면 오른쪽 가운데에 떠 있는 작은 버튼 (✋ 질문). 다른 앱 사용을 막지 않는다. */
+    boolean button(Context ctx, String text, int color, final Runnable onTap) {
+        String k = "btn:" + text + ":" + color;
+        if (view != null && k.equals(key)) return true;
+        hide();
+        Context app = ctx.getApplicationContext();
+        wm = (WindowManager) app.getSystemService(Context.WINDOW_SERVICE);
+        TextView t = tv(app, text, 16, 0xFFFFFFFF, true);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(80);
+        t.setBackground(g);
+        t.setPadding(30, 22, 30, 22);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { onTap.run(); }
+        });
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+        lp.x = 6;
         try {
             wm.addView(t, lp);
             view = t;

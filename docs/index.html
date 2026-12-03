@@ -111,13 +111,31 @@
   .guide ol { padding-left:22px; }
   #qr { padding:10px; background:#fff; display:inline-block; border:1px solid var(--line); border-radius:12px; }
 
+  .card.hand { border-color:#f59e0b; box-shadow:0 0 0 3px #fde68a; animation:pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 7px #fde68a; } }
+  .handbadge { position:absolute; top:6px; right:6px; background:#f59e0b; color:#fff; font-weight:800; border-radius:999px; padding:3px 10px; font-size:13px; cursor:pointer; border:none; }
+  .roster-table tr.stale td { background:var(--red-soft); }
+  .roster-table tr.none td { color:var(--gray); }
+  .alertline { margin:12px 0 0; padding:10px 14px; border-radius:12px; background:var(--red-soft); color:var(--red); font-weight:700; }
+  table.report { width:100%; border-collapse:collapse; font-size:14px; }
+  table.report th, table.report td { border:1px solid var(--line); padding:6px 8px; text-align:center; }
+  table.report th { background:#f8fafc; }
+  table.report td.l { text-align:left; }
+  table.report td.hot { background:#fff4e0; font-weight:700; }
+  .applist { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:6px 14px; max-height:46vh; overflow:auto; border:1px solid var(--line); border-radius:12px; padding:10px; }
+  .applist label { display:flex; gap:8px; align-items:center; font-size:14px; }
+  .applist small { color:var(--gray); }
+  #presenter { position:fixed; inset:0; background:#000; z-index:80; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  #presenter img { max-width:100vw; max-height:100vh; object-fit:contain; }
+  #presenter .pname { position:absolute; left:20px; top:16px; color:#fff; font-size:26px; font-weight:800; text-shadow:0 2px 8px #000; }
+  #presenter .phint { position:absolute; right:20px; bottom:14px; color:#cbd5e1; font-size:15px; }
   #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#111827; color:#fff; padding:12px 18px; border-radius:12px; z-index:60; font-size:14px; max-width:90vw; }
   .setup-warn { background:var(--orange-soft); color:var(--orange); padding:12px 16px; border-radius:12px; margin-bottom:12px; font-weight:600; }
 
   @media print {
-    body * { visibility:hidden; }
-    #printArea, #printArea * { visibility:visible; }
-    #printArea { position:absolute; left:0; top:0; width:100%; }
+    body.printing * { visibility:hidden; }
+    body.printing .print-target, body.printing .print-target * { visibility:visible; }
+    body.printing .print-target { position:absolute; left:0; top:0; width:100%; }
     .noprint { display:none !important; }
   }
 </style>
@@ -170,6 +188,8 @@
           <button class="big" id="btnObserve" title="유튜브·AI를 막지 않고, 화면과 사용 앱만 봐요">👀 관찰만 하기로 시작</button>
         </div>
       </div>
+      <div id="idleAlert" class="alertline hidden"></div>
+      <div class="form-row"><button id="btnLastReport" class="hidden">📋 지난 수업 기록 보기</button></div>
       <table class="roster-table">
         <thead><tr><th>번호</th><th>이름</th><th>태블릿</th><th>마지막 확인</th></tr></thead>
         <tbody id="idleRoster"></tbody>
@@ -196,6 +216,8 @@
           <button class="toggle lock" id="tgLock">🔒 전체 잠금</button>
           <button class="toggle" id="tgYt">유튜브 차단</button>
           <button class="toggle" id="tgAi">AI 차단</button>
+          <button class="toggle" id="tgGame">🎮 게임 차단</button>
+          <button class="toggle" id="tgAllow" title="선생님이 고른 앱만 쓸 수 있게 해요">✅ 허용 앱만</button>
           <span class="spacer"></span>
           <button id="btnCapReq" title="화면 공유를 허용하지 않은 학생에게 다시 요청">📸 화면 공유 다시 요청</button>
           <button class="danger" id="btnEnd">수업 종료</button>
@@ -234,13 +256,46 @@
       <h2 id="liveTitle"></h2>
       <span class="muted" id="liveSub">실시간 보기 · 1초마다 갱신</span>
       <span class="spacer"></span>
-      <button id="btnLiveClose" class="primary">닫기</button>
+      <button id="btnPresent" class="primary" style="font-size:16px">📺 크게 띄우기 (TV)</button>
+      <button id="btnLiveClose">닫기</button>
     </div>
     <div class="form-row" id="liveMsgRow">
       <span class="muted">이 학생에게:</span>
     </div>
     <img id="liveImg" class="live-img" alt="">
     <div class="muted" style="margin-top:8px;font-size:13px">학생 태블릿에는 「👀 선생님이 화면을 보고 있어요」가 표시돼요. 닫으면 바로 평소(10초 사진)로 돌아가요.</div>
+  </div>
+</div>
+
+<!-- 발표 모드 -->
+<div id="presenter" class="hidden"><img id="presImg" alt=""><div class="pname" id="presName"></div><div class="phint">화면을 누르거나 ESC를 누르면 돌아가요</div></div>
+
+<!-- 허용 앱 고르기 -->
+<div id="mAllow" class="modal hidden">
+  <div class="sheet" style="max-width:860px">
+    <div class="top">
+      <h2>✅ 허용할 앱 고르기</h2>
+      <span class="spacer"></span>
+      <button id="btnAllowClose">닫기</button>
+    </div>
+    <p class="muted">체크한 앱만 쓸 수 있고, 나머지 앱은 열면 바로 튕겨요. 「수업 관리」, 홈 화면, 선생님이 보낸 링크는 항상 열려요.<br>목록은 이 반 태블릿들에 깔린 앱이에요(숫자는 그 앱이 있는 태블릿 수). 고른 내용은 다음 수업에도 기억해요.</p>
+    <div class="form-row"><button id="btnAllowBrowsers">🌐 인터넷 앱만 빠르게 선택</button><button id="btnAllowNone">모두 해제</button></div>
+    <div class="applist" id="allowList"></div>
+    <div class="form-row"><button class="primary" id="btnAllowSave">이 앱들만 허용하기</button><span class="muted" id="allowInfo"></span></div>
+  </div>
+</div>
+
+<!-- 수업 기록 -->
+<div id="mReport" class="modal hidden">
+  <div class="sheet">
+    <div class="top noprint">
+      <h2>📋 수업 기록</h2>
+      <span class="spacer"></span>
+      <button id="btnReportCsv">⬇ 엑셀로 저장 (CSV)</button>
+      <button id="btnReportPrint">🖨 인쇄</button>
+      <button id="btnReportClose" class="primary">닫기</button>
+    </div>
+    <div class="print-target-report" id="reportBody"></div>
   </div>
 </div>
 
@@ -290,6 +345,29 @@
       <li><b>유튜브 링크</b>는 유튜브 차단 중이어도 그 영상은 열려요.</li>
       <li><b>🎯 집중 모드</b>: 링크를 보낸 뒤 켜면, 다른 앱으로 나간 학생을 보낸 링크 화면으로 되돌려요.</li>
       <li>창을 닫은 학생이 있으면 같은 링크를 다시 보내면 돼요.</li>
+    </ul>
+    <h3>게임 차단 · 허용 앱만</h3>
+    <ul>
+      <li><b>🎮 게임 차단</b>: 게임 앱과 웹 게임 사이트(poki, crazygames 등)를 막아요. 「수업 시작」에서는 기본으로 켜져 있어요.</li>
+      <li><b>✅ 허용 앱만</b>: 누르면 이 반 태블릿에 깔린 앱 목록이 나와요. 체크한 앱만 쓸 수 있고 나머지는 열면 튕겨요. 다시 누르면 꺼져요.</li>
+    </ul>
+    <h3>✋ 질문</h3>
+    <ul>
+      <li>학생 태블릿 오른쪽에 <b>✋ 질문</b> 버튼이 떠요. 누르면 그 학생 칸이 노랗게 반짝이고 알림 소리가 나요.</li>
+      <li>칸 오른쪽 위 <b>✋ 질문</b> 표시를 누르면 확인 처리돼요.</li>
+    </ul>
+    <h3>📺 학생 화면을 TV에 크게 띄우기</h3>
+    <ul>
+      <li>학생 칸을 눌러 실시간 보기를 연 뒤 <b>📺 크게 띄우기 (TV)</b>를 누르면 화면 전체로 커져요. 누르거나 ESC를 누르면 돌아와요.</li>
+    </ul>
+    <h3>📋 수업 기록</h3>
+    <ul>
+      <li>「수업 종료」를 누르면 학생별 차단·사용·끊김·질문 횟수가 정리돼 나와요. <b>엑셀로 저장</b>하거나 <b>인쇄</b>할 수 있어요.</li>
+      <li>수업 전 화면의 <b>📋 지난 수업 기록 보기</b>로 다시 볼 수 있어요(그 반 다음 수업을 시작하기 전까지).</li>
+    </ul>
+    <h3>설치 현황</h3>
+    <ul>
+      <li>수업 전 화면 명단에서 평일 학교 시간에 <b>20분 넘게 연결이 없는 태블릿</b>은 빨갛게 표시돼요(앱 삭제·꺼짐·와이파이 확인).</li>
     </ul>
     <h3>메시지(경고) 보내기</h3>
     <ul>
@@ -364,7 +442,7 @@
     </div>
 
     <div data-ap="guide" class="hidden">
-      <div id="printArea" class="guide">
+      <div id="printArea" class="guide print-target-guide">
         <h2>📱 「수업 관리」 앱 설치 안내</h2>
         <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;margin-top:10px">
           <div id="qr"></div>
@@ -389,7 +467,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, onValue, onChildAdded, get, set, update, remove, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, onValue, onChildAdded, get, set, update, remove, push, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 /* ★ 선생님 Firebase 프로젝트 값 */
 const FIREBASE_CONFIG = {
@@ -576,21 +654,37 @@ function renderIdle() {
   const tb = $("#idleRoster"); tb.innerHTML = "";
   const nums = numsOf(cur);
   if (!nums.length) {
+    $("#idleAlert").classList.add("hidden");
     tb.innerHTML = `<tr><td colspan="4" class="muted">아직 명단이 없어요. ${me.admin ? "⚙️ 관리 → 반 명단에서 등록해 주세요." : "관리 선생님께 명단 등록을 부탁해 주세요."}</td></tr>`;
     return;
   }
-  let installed = 0;
+  let installed = 0, staleCount = 0;
+  const d = new Date(now()), mins = d.getHours() * 60 + d.getMinutes();
+  const schoolTime = d.getDay() >= 1 && d.getDay() <= 5 && mins >= 8 * 60 + 40 && mins <= 16 * 60 + 30;
   for (const n of nums) {
     const st = statuses[n];
     const tr = document.createElement("tr");
+    const stale = schoolTime && st && st.seen && now() - st.seen > 20 * 60000;
+    if (stale) { tr.className = "stale"; staleCount++; }
+    if (!st) tr.className = "none";
     const name = rosterOf(cur)[n] || (st && st.name) || "";
     if (st) installed++;
-    for (const v of [n, name, st ? `✅ 등록됨 ${st.model ? "(" + st.model + ")" : ""}` : "— 미등록", st && st.seen ? ago(now() - st.seen) : "-"]) {
+    const tabletText = !st ? "— 미등록" : stale ? "🔴 연결 안 됨 (앱 삭제·꺼짐·와이파이?)" : `✅ 등록됨 ${st.model ? "(" + st.model + ")" : ""}`;
+    for (const v of [n, name, tabletText, st && st.seen ? ago(now() - st.seen) : "-"]) {
       const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
     }
     tb.appendChild(tr);
   }
   $("#idleTitle").textContent = `${GRADE}학년 ${cur}반 · 태블릿 ${installed}/${nums.length}대 등록`;
+  const ia = $("#idleAlert");
+  const missing = nums.length - installed;
+  const parts = [];
+  if (staleCount) parts.push(`🔴 ${staleCount}대가 20분 넘게 연결되지 않았어요 (앱 삭제·꺼짐·와이파이 확인)`);
+  if (missing) parts.push(`⚪ 아직 등록 안 한 학생 ${missing}명`);
+  ia.textContent = parts.join("   ·   ");
+  ia.classList.toggle("hidden", !parts.length);
+  const ss = sessions[cur];
+  $("#btnLastReport").classList.toggle("hidden", !(ss && ss.startedAt && !isActive(ss)));
 }
 
 function renderControls(s) {
@@ -601,6 +695,8 @@ function renderControls(s) {
   tg("#tgYt", s.blockYt, "🚫 유튜브 차단 중", "▶ 유튜브 허용 중");
   tg("#tgAi", s.blockAi, "🤖 AI 차단 중", "🤖 AI 허용 중");
   tg("#tgFocus", s.focus, "🎯 집중 모드 켜짐", "🎯 집중 모드");
+  tg("#tgGame", s.blockGame, "🎮 게임 차단 중", "🎮 게임 허용 중");
+  tg("#tgAllow", s.allowOnly, `✅ 허용 앱만 (${(s.allowApps || "").split(",").filter(Boolean).length}개)`, "✅ 허용 앱만");
   $("#btnLinkSel").textContent = selected.size ? `선택 ${selected.size}명에게` : "선택 학생에게";
 }
 
@@ -629,7 +725,7 @@ function renderGrid() {
   const s = sessions[cur]; if (!isMine(s)) return;
   const grid = $("#grid");
   const nums = numsOf(cur);
-  let ok = 0, warn = 0, bad = 0, none = 0;
+  let ok = 0, warn = 0, bad = 0, none = 0, hands = 0;
   const seen = new Set();
   for (const n of nums) {
     seen.add(n);
@@ -638,6 +734,10 @@ function renderGrid() {
       el = document.createElement("div");
       el.className = "card";
       el.innerHTML = '<input type="checkbox" class="pick" title="링크 보낼 학생 선택"><div class="shot"><span>사진 없음</span></div><div class="info"><div class="row1"><span class="dot"></span><span class="num"></span><span class="name"></span></div><div class="app"></div><div class="badges"></div></div>';
+      const hb = document.createElement("button");
+      hb.className = "handbadge hidden"; hb.textContent = "✋ 질문"; hb.title = "누르면 확인 처리돼요";
+      hb.onclick = ev => { ev.stopPropagation(); update(ref(db, `classes/${cur}/status/${n}`), { hand: null }); };
+      el.appendChild(hb);
       el.querySelector(".pick").onclick = ev => {
         ev.stopPropagation();
         if (ev.target.checked) selected.add(n); else selected.delete(n);
@@ -654,6 +754,10 @@ function renderGrid() {
     el.classList.remove("ok", "warn", "bad");
     if (lvl === "ok" || lvl === "warn" || lvl === "bad") el.classList.add(lvl);
     if (lvl === "ok") ok++; else if (lvl === "warn") warn++; else if (lvl === "bad") bad++; else if (lvl === "none") none++;
+    const hasHand = !!(st && st.hand && st.hand >= s.startedAt);
+    el.classList.toggle("hand", hasHand);
+    el.querySelector(".handbadge").classList.toggle("hidden", !hasHand);
+    if (hasHand) hands++;
     el.querySelector(".num").textContent = n;
     el.querySelector(".name").textContent = name;
     el.querySelector(".app").textContent = desc;
@@ -670,13 +774,13 @@ function renderGrid() {
     // 끊김·권한 변화 알림
     const prev = prevLevel[n];
     if (prev && prev !== lvl && evInitDone) {
-      if (lvl === "bad" && prev !== "wait") addEvent(`${n}번 ${name}`, "🔴 " + desc, now(), true);
+      if (lvl === "bad" && prev !== "wait") push(ref(db, `classes/${cur}/events`), { num: n, name, msg: "🔴 연결 끊김", ts: now() }).catch(() => addEvent(`${n}번 ${name}`, "🔴 " + desc, now(), true));
       if (lvl === "warn" && prev === "ok") addEvent(`${n}번 ${name}`, "🟠 " + badges.map(b => b[1]).join(", "), now(), true);
     }
     if (lvl !== "wait" && lvl !== "none") prevLevel[n] = lvl;
   }
   for (const [n, el] of cards) if (!seen.has(n)) { el.remove(); cards.delete(n); }
-  $("#summary").innerHTML = `<span>전체 <b>${nums.length}</b>명</span><span>🟢 정상 <b>${ok}</b></span><span>🟠 확인 필요 <b>${warn}</b></span><span>🔴 끊김 <b>${bad}</b></span>${none ? `<span>⚪ 미등록 <b>${none}</b></span>` : ""}`;
+  $("#summary").innerHTML = `<span>전체 <b>${nums.length}</b>명</span><span>🟢 정상 <b>${ok}</b></span><span>🟠 확인 필요 <b>${warn}</b></span><span>🔴 끊김 <b>${bad}</b></span>${none ? `<span>⚪ 미등록 <b>${none}</b></span>` : ""}${hands ? `<span style="color:#b45309">✋ 질문 <b>${hands}</b></span>` : ""}`;
   if (liveNum && statuses[liveNum]) $("#liveSub").textContent = "실시간 보기 · " + (levelOf(statuses[liveNum], s)[1] || "");
 }
 
@@ -695,7 +799,7 @@ function beep() {
 function addEvent(who, msg, ts, live) {
   const box = $("#events");
   const d = document.createElement("div");
-  const hot = /^[🚫⚠️🔴🤖🟠]/u.test(msg);
+  const hot = /^[🚫⚠️🔴🤖🟠✋🎮]/u.test(msg);
   d.className = "ev" + (hot ? " hot" : "");
   const t = document.createElement("time"); t.textContent = fmtTime(ts);
   const b = document.createElement("b"); b.textContent = who + " ";
@@ -716,7 +820,8 @@ async function startSession(observe = false) {
   await set(sref(), {
     active: true, teacher: me.email, teacherName: me.name,
     startedAt: t, endsAt: t + SESSION_MIN * 60000,
-    lock: false, lockMsg: "", blockYt: !observe, blockAi: !observe, focus: false, captureReq: 0
+    lock: false, lockMsg: "", blockYt: !observe, blockAi: !observe, blockGame: !observe,
+    allowOnly: false, allowApps: localStorage.getItem("cg_allow") || "", focus: false, captureReq: 0
   });
   toast(observe ? "관찰 모드로 시작했어요. 막지 않고 화면과 사용 앱만 봐요. (연결까지 최대 30초)"
                 : "수업을 시작했어요. 태블릿이 연결되기까지 최대 30초쯤 걸려요.");
@@ -734,7 +839,12 @@ async function endSession(c, auto) {
   await remove(ref(db, `classes/${c}/live`)).catch(() => {});
   toast(auto ? "수업 시간이 끝나 자동으로 종료했어요." : "수업을 종료했어요. 차단·잠금이 모두 풀렸어요.");
 }
-$("#btnEnd").onclick = () => { if (confirm("수업을 종료할까요? 차단·잠금이 모두 풀리고 화면 사진은 지워져요.")) endSession(cur, false); };
+$("#btnEnd").onclick = async () => {
+  if (!confirm("수업을 종료할까요? 차단·잠금이 모두 풀리고 화면 사진은 지워져요.")) return;
+  const c = cur;
+  await endSession(c, false);
+  showReport(c);
+};
 $("#btnExtend").onclick = () => update(sref(), { endsAt: (sessions[cur].endsAt || now()) + 10 * 60000 });
 $("#tgLock").onclick = () => {
   const s = sessions[cur];
@@ -818,12 +928,151 @@ function fillLiveMsgRow(n) {
   row.appendChild(c);
 }
 
+/* 게임 차단 */
+$("#tgGame").onclick = () => update(sref(), { blockGame: !sessions[cur].blockGame });
+
+/* 허용 앱만 */
+const BROWSER_PKGS = ["com,android,chrome", "com,sec,android,app,sbrowser", "com,naver,whale", "com,microsoft,emmx"];
+$("#tgAllow").onclick = () => {
+  const s = sessions[cur];
+  if (s.allowOnly) { update(sref(), { allowOnly: false }); toast("허용 앱만 모드를 껐어요."); return; }
+  openAllow();
+};
+function openAllow() {
+  const counts = {}, labels = {};
+  for (const st of Object.values(statuses)) {
+    const apps = (st && st.apps) || {};
+    for (const [k, label] of Object.entries(apps)) { counts[k] = (counts[k] || 0) + 1; labels[k] = label; }
+  }
+  const saved = new Set((sessions[cur].allowApps || localStorage.getItem("cg_allow") || "").split(",").filter(Boolean).map(x => x.replace(/\./g, ",")));
+  const keys = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || String(labels[a]).localeCompare(labels[b], "ko"));
+  const box = $("#allowList"); box.innerHTML = "";
+  if (!keys.length) {
+    box.innerHTML = '<div class="muted">아직 앱 목록이 없어요. 태블릿이 연결되고 몇 초 뒤에 다시 눌러 주세요.</div>';
+  }
+  for (const k of keys) {
+    const lb = document.createElement("label");
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.value = k; cb.checked = saved.has(k);
+    const t = document.createElement("span"); t.textContent = labels[k] + " ";
+    const sm = document.createElement("small"); sm.textContent = `(${counts[k]})`;
+    t.appendChild(sm); lb.append(cb, t); box.appendChild(lb);
+  }
+  $("#allowInfo").textContent = "";
+  $("#mAllow").classList.remove("hidden");
+}
+$("#btnAllowClose").onclick = () => $("#mAllow").classList.add("hidden");
+$("#mAllow").onclick = e => { if (e.target.id === "mAllow") $("#mAllow").classList.add("hidden"); };
+$("#btnAllowNone").onclick = () => document.querySelectorAll("#allowList input").forEach(c => c.checked = false);
+$("#btnAllowBrowsers").onclick = () => document.querySelectorAll("#allowList input").forEach(c => { c.checked = BROWSER_PKGS.includes(c.value); });
+$("#btnAllowSave").onclick = async () => {
+  const picked = [...document.querySelectorAll("#allowList input:checked")].map(c => c.value.replace(/,/g, "."));
+  if (!picked.length && !confirm("고른 앱이 없어요. 「수업 관리」·홈 화면·보낸 링크만 쓸 수 있게 할까요?")) return;
+  const val = picked.join(",");
+  localStorage.setItem("cg_allow", val);
+  await update(sref(), { allowOnly: true, allowApps: val });
+  $("#mAllow").classList.add("hidden");
+  toast(`허용 앱만 모드를 켰어요 (${picked.length}개 앱).`);
+};
+
+/* 수업 기록 */
+const REPORT_COLS = [
+  ["yt", "유튜브 차단", m => /유튜브 앱 차단/.test(m)],
+  ["ytUse", "유튜브 사용", m => /유튜브 앱 사용/.test(m)],
+  ["ai", "AI 차단", m => /AI 앱\(.*\) 차단|AI 사이트 차단/.test(m)],
+  ["aiUse", "AI 사용", m => /AI 앱 사용|AI 사이트 사용/.test(m)],
+  ["game", "게임 차단", m => /게임\(.*\) 차단|게임 사이트 차단/.test(m)],
+  ["gameUse", "게임 사용", m => /게임 사용|게임 사이트 사용/.test(m)],
+  ["other", "허용 외 앱", m => /허용하지 않은 앱/.test(m)],
+  ["focus", "집중 모드 복귀", m => /집중 모드/.test(m)],
+  ["cut", "끊김", m => /연결 끊김/.test(m)],
+  ["cap", "화면 공유 꺼짐", m => /화면 공유가 꺼짐|화면 공유를 허용하지 않음/.test(m)],
+  ["hand", "질문", m => /질문 있어요/.test(m)]
+];
+let lastReportRows = null, lastReportTitle = "";
+async function showReport(c) {
+  const sess = sessions[c] || {};
+  const evs = (await get(ref(db, `classes/${c}/events`))).val() || {};
+  const roster = rosterOf(c);
+  const rows = {};
+  for (const n of Object.keys(roster)) rows[n] = { name: roster[n] };
+  for (const e of Object.values(evs)) {
+    if (!e || !e.num) continue;
+    if (sess.startedAt && e.ts && e.ts < sess.startedAt) continue;
+    const r = rows[e.num] = rows[e.num] || { name: e.name || "" };
+    for (const [k, , test] of REPORT_COLS) if (test(e.msg || "")) r[k] = (r[k] || 0) + 1;
+  }
+  const nums = Object.keys(rows).map(Number).sort((a, b) => a - b).map(String);
+  const when = sess.startedAt ? new Date(sess.startedAt).toLocaleString("ko-KR", { month: "long", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  lastReportTitle = `${GRADE}학년 ${c}반 수업 기록 · ${when} · ${sess.teacherName || ""}`;
+  lastReportRows = nums.map(n => [n, rows[n].name, ...REPORT_COLS.map(([k]) => rows[n][k] || 0)]);
+  const body = $("#reportBody"); body.innerHTML = "";
+  const h = document.createElement("h3"); h.textContent = lastReportTitle; body.appendChild(h);
+  const tbl = document.createElement("table"); tbl.className = "report";
+  const thead = document.createElement("tr");
+  for (const t of ["번호", "이름", ...REPORT_COLS.map(c => c[1])]) { const th = document.createElement("th"); th.textContent = t; thead.appendChild(th); }
+  tbl.appendChild(thead);
+  let any = false;
+  for (const row of lastReportRows) {
+    const tr = document.createElement("tr");
+    row.forEach((v, i) => {
+      const td = document.createElement("td"); td.textContent = i >= 2 && !v ? "" : v;
+      if (i === 1) td.className = "l";
+      if (i >= 2 && v) { td.className = "hot"; any = true; }
+      tr.appendChild(td);
+    });
+    tbl.appendChild(tr);
+  }
+  body.appendChild(tbl);
+  const note = document.createElement("p"); note.className = "muted"; note.style.fontSize = "13px";
+  note.textContent = any ? "숫자는 이번 수업 동안 일어난 횟수예요. 같은 일은 10초에 한 번만 셉니다." : "이번 수업에는 차단·끊김·질문 기록이 없어요. 👍";
+  body.appendChild(note);
+  $("#mReport").classList.remove("hidden");
+}
+$("#btnLastReport").onclick = () => showReport(cur);
+$("#btnReportClose").onclick = () => $("#mReport").classList.add("hidden");
+$("#btnReportCsv").onclick = () => {
+  if (!lastReportRows) return;
+  const head = ["번호", "이름", ...REPORT_COLS.map(c => c[1])];
+  const esc = v => `"${String(v).replace(/"/g, '""')}"`;
+  const csv = "\ufeff" + [[lastReportTitle], head, ...lastReportRows].map(r => r.map(esc).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = lastReportTitle.replace(/[\\/:*?"<>|·]/g, " ").replace(/\s+/g, " ").trim() + ".csv";
+  a.click();
+};
+function printTarget(cls) {
+  document.querySelectorAll(".print-target").forEach(e => e.classList.remove("print-target"));
+  document.querySelector(cls).classList.add("print-target");
+  document.body.classList.add("printing");
+  window.print();
+  setTimeout(() => document.body.classList.remove("printing"), 500);
+}
+$("#btnReportPrint").onclick = () => printTarget(".print-target-report");
+
+/* 발표 모드 (TV에 크게) */
+function openPresenter() {
+  const pr = $("#presenter");
+  $("#presImg").src = $("#liveImg").src;
+  $("#presName").textContent = $("#liveTitle").textContent;
+  pr.classList.remove("hidden");
+  if (pr.requestFullscreen) pr.requestFullscreen().catch(() => {});
+}
+function closePresenter() {
+  $("#presenter").classList.add("hidden");
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+$("#btnPresent").onclick = openPresenter;
+$("#presenter").onclick = closePresenter;
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) $("#presenter").classList.add("hidden"); });
+
 /* 자동 종료·타이머 */
 setInterval(() => {
   if (!me) return;
   for (const c of CLASSES) {
     const s = sessions[c];
-    if (s && s.active && s.teacher === me.email && s.endsAt <= now()) endSession(c, true).catch(() => {});
+    if (s && s.active && s.teacher === me.email && s.endsAt <= now()) {
+      endSession(c, true).then(() => { if (String(c) === String(cur)) showReport(c); }).catch(() => {});
+    }
   }
   if (cur && isMine(sessions[cur])) { renderControls(sessions[cur]); renderGrid(); }
   else if (cur && !$("#secIdle").classList.contains("hidden")) renderIdle();
@@ -843,10 +1092,14 @@ function openLive(n) {
   if (liveUnsub) liveUnsub();
   liveUnsub = onValue(ref(db, `classes/${cur}/live/${n}`), snap => {
     const v = snap.val();
-    if (v && v.img && v.ts >= s.startedAt) $("#liveImg").src = "data:image/jpeg;base64," + v.img;
+    if (v && v.img && v.ts >= s.startedAt) {
+      $("#liveImg").src = "data:image/jpeg;base64," + v.img;
+      if (!$("#presenter").classList.contains("hidden")) $("#presImg").src = $("#liveImg").src;
+    }
   });
 }
 function closeLive(write = true) {
+  closePresenter();
   if (liveUnsub) { liveUnsub(); liveUnsub = null; }
   if (liveNum && write && cur && isMine(sessions[cur])) update(sref(), { liveNum: null });
   liveNum = null;
@@ -854,7 +1107,7 @@ function closeLive(write = true) {
 }
 $("#btnLiveClose").onclick = () => closeLive(true);
 $("#mLive").onclick = e => { if (e.target.id === "mLive") closeLive(true); };
-document.addEventListener("keydown", e => { if (e.key === "Escape") { closeLive(true); $("#mAdmin").classList.add("hidden"); $("#mHelp").classList.add("hidden"); $("#mMsg").classList.add("hidden"); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeLive(true); $("#mAdmin").classList.add("hidden"); $("#mHelp").classList.add("hidden"); $("#mMsg").classList.add("hidden"); $("#mAllow").classList.add("hidden"); $("#mReport").classList.add("hidden"); } });
 
 /* ───────── 관리 ───────── */
 $("#btnAdmin").onclick = () => { $("#mAdmin").classList.remove("hidden"); openAdminTab("roster"); };
@@ -1013,7 +1266,7 @@ function drawQr() {
   new QRCode($("#qr"), { text: APK_URL, width: 220, height: 220 });
   qrDrawn = true;
 }
-$("#btnPrint").onclick = () => window.print();
+$("#btnPrint").onclick = () => printTarget(".print-target-guide");
 </script>
 </body>
 </html>
