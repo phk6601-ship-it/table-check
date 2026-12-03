@@ -42,6 +42,23 @@ final class Store {
 
     static void setBlock(Context c, boolean on) { p(c).edit().putBoolean("block", on).apply(); }
 
+    static boolean blockAi(Context c) { return p(c).getBoolean("blockAi", false); }
+
+    static void setBlockAi(Context c, boolean on) { p(c).edit().putBoolean("blockAi", on).apply(); }
+
+    static String studentName(Context c) { return p(c).getString("name", ""); }
+
+    static int studentNum(Context c) { return p(c).getInt("num", 0); }
+
+    static void setStudent(Context c, int num, String name) {
+        p(c).edit().putInt("num", num).putString("name", name).apply();
+    }
+
+    static String who(Context c) {
+        String n = studentName(c);
+        return n.isEmpty() ? "(이름 미등록)" : studentNum(c) + "번 " + n;
+    }
+
     static void setNow(Context c, String s) { p(c).edit().putString("now", s).apply(); }
 
     static String now(Context c) { return p(c).getString("now", ""); }

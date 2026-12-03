@@ -2,6 +2,7 @@ package kr.gangbuk.tabletcheck;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.Intent;
@@ -12,6 +13,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
+import android.net.VpnService;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -19,10 +21,13 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.Process;
 import android.provider.Settings;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -42,6 +47,9 @@ public class MainActivity extends Activity {
 
     private static final int REQ_CAPTURE = 1001;
     private static final int REQ_NOTI = 1002;
+    private static final int REQ_VPN = 1003;
+    // 시험용 선생님 비밀번호 (본 앱에서는 선생님 화면에서 정하게 할 예정)
+    private static final String TEACHER_PIN = "1234";
 
     private interface Check { Boolean ok(); }   // null = 확인 중
 
@@ -55,7 +63,8 @@ public class MainActivity extends Activity {
     private LinearLayout root;
     private TextView summary, photoInfo, logView;
     private ImageView photo;
-    private Button blockBtn;
+    private Button blockBtn, aiBtn;
+    private TextView whoView;
     private volatile Boolean netOk = null;
     private long shownPhotoTs = -1;
 
@@ -73,7 +82,12 @@ public class MainActivity extends Activity {
         root.setPadding(dp(20), dp(24), dp(20), dp(40));
         root.setBackgroundColor(0xFFFFFFFF);
 
-        root.addView(text("태블릿 점검 (시험용 2탄)", 26, 0xFF111827, true));
+        root.addView(text("태블릿 점검 (시험용 3탄)", 26, 0xFF111827, true));
+        whoView = text("", 20, 0xFF2563EB, true);
+        root.addView(whoView);
+        root.addView(button("이름 바꾸기 (선생님 비밀번호 필요)", new View.OnClickListener() {
+            @Override public void onClick(View v) { askPinThenEdit(); }
+        }));
         root.addView(text("선생님이 수업 관리 기능을 시험해 보려고 설치한 앱이에요. "
                 + "1단계 항목을 모두 ✅로 만든 뒤 선생님께 화면을 보여 주세요.\n"
                 + "시험용이라 기록과 화면 사진은 이 태블릿 안에만 남고 밖으로 보내지 않아요.", 15, 0xFF4B5563, false));
@@ -118,6 +132,11 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { stopService(new Intent(MainActivity.this, CaptureService.class)); }
         }));
 
+        addRow("AI 사이트 차단 (VPN 연결)",
+                "[연결] → '연결 요청' 창에서 확인. 태블릿 안에서만 도는 VPN이라 인터넷 속도에는 영향이 없어요.\n상단에 열쇠 🔑 모양이 보이면 연결된 거예요.",
+                new Check() { public Boolean ok() { return DnsVpnService.running; } },
+                "연결", new View.OnClickListener() { public void onClick(View v) { requestVpn(); } });
+
         TextView tip = text("💡 '설정 열기'를 눌러도 화면이 안 열리거나 스위치가 회색이면 "
                 + "교육청 관리 정책으로 막힌 거예요. 그 항목 이름을 선생님께 알려 주세요.", 14, 0xFF92400E, false);
         tip.setBackground(round(0xFFFEF3C7));
@@ -129,7 +148,10 @@ public class MainActivity extends Activity {
         root.addView(text("① 유튜브 앱을 열어 보기 → 아래 기록에 '유튜브'가 뜨는지\n"
                 + "② [유튜브 차단 시험] 켜고 유튜브 열기 → 1~2초 안에 홈으로 튕기면 성공\n"
                 + "③ [잠금 화면 시험] 누르고 홈으로 가 보기 → 잠금 화면이 덮이면 성공\n"
-                + "④ 화면 사진을 켠 채 (차단은 끄고) 유튜브 영상 틀기 → 10초 뒤 미리보기에 제목이 보이는지",
+                + "④ 화면 사진을 켠 채 (차단은 끄고) 유튜브 영상 틀기 → 10초 뒤 미리보기에 제목이 보이는지\n"
+                + "⑤ [AI 차단 시험] 켜고 ChatGPT·Gemini 앱 열기 → 하던 화면으로 튕기면 성공\n"
+                + "⑥ AI 차단을 켠 채 크롬에서 chatgpt.com 들어가기 → 차단 화면이 뜨고 사이트가 안 열리면 성공\n"
+                + "   (이미 열려 있던 탭은 1~2분 정도 더 열릴 수 있어요)",
                 14, 0xFF374151, false));
 
         blockBtn = button("", new View.OnClickListener() {
@@ -142,6 +164,20 @@ public class MainActivity extends Activity {
             }
         });
         root.addView(blockBtn);
+
+        aiBtn = button("", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean on = !Store.blockAi(MainActivity.this);
+                Store.setBlockAi(MainActivity.this, on);
+                Store.log(MainActivity.this, on ? "🧪 AI 차단 시험 켜짐" : "🧪 AI 차단 시험 꺼짐");
+                if (on) {
+                    if (!GuardService.running) startGuard(true);
+                    if (!DnsVpnService.running) requestVpn();
+                }
+                refresh();
+            }
+        });
+        root.addView(aiBtn);
 
         root.addView(button("🔒 잠금 화면 시험 (3초 뒤 10초 동안)", new View.OnClickListener() {
             @Override public void onClick(View v) { lockTest(); }
@@ -170,6 +206,77 @@ public class MainActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.addView(root);
         setContentView(sv);
+
+        if (Store.studentName(this).isEmpty()) editStudent(true);
+    }
+
+    // ───── 학생 번호·이름 ─────
+    private void editStudent(final boolean firstTime) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(8), dp(24), 0);
+        final EditText num = new EditText(this);
+        num.setHint("번호 (예: 3)");
+        num.setInputType(InputType.TYPE_CLASS_NUMBER);
+        num.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2)});
+        num.setTextSize(20);
+        final EditText name = new EditText(this);
+        name.setHint("이름 (예: 김철수)");
+        name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8)});
+        name.setTextSize(20);
+        if (!firstTime) {
+            num.setText(String.valueOf(Store.studentNum(this)));
+            name.setText(Store.studentName(this));
+        }
+        box.addView(num);
+        box.addView(name);
+
+        final AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle(firstTime ? "이 태블릿을 쓰는 학생을 알려 주세요" : "번호·이름 바꾸기")
+                .setMessage("선생님 화면에 이 번호와 이름으로 표시돼요. 한 번 정하면 선생님만 바꿀 수 있어요.")
+                .setView(box)
+                .setCancelable(!firstTime)
+                .setPositiveButton("저장", null)
+                .setNegativeButton(firstTime ? null : "취소", null)
+                .create();
+        d.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+            @Override public void onShow(android.content.DialogInterface di) {
+                d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        int n;
+                        try { n = Integer.parseInt(num.getText().toString().trim()); } catch (Exception e) { n = 0; }
+                        String nm = name.getText().toString().trim();
+                        if (n < 1 || n > 30) { toast("번호는 1~30 사이로 입력하세요."); return; }
+                        if (nm.isEmpty()) { toast("이름을 입력하세요."); return; }
+                        Store.setStudent(MainActivity.this, n, nm);
+                        Store.log(MainActivity.this, "👤 학생 등록: " + n + "번 " + nm);
+                        d.dismiss();
+                        refresh();
+                    }
+                });
+            }
+        });
+        d.show();
+    }
+
+    private void askPinThenEdit() {
+        final EditText pin = new EditText(this);
+        pin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        pin.setHint("선생님 비밀번호");
+        LinearLayout box = new LinearLayout(this);
+        box.setPadding(dp(24), dp(8), dp(24), 0);
+        box.addView(pin, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        new AlertDialog.Builder(this)
+                .setTitle("선생님 확인")
+                .setView(box)
+                .setPositiveButton("확인", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface di, int w) {
+                        if (TEACHER_PIN.equals(pin.getText().toString().trim())) editStudent(false);
+                        else { toast("비밀번호가 틀렸어요."); Store.log(MainActivity.this, "⚠️ 이름 바꾸기 비밀번호 틀림"); }
+                    }
+                })
+                .setNegativeButton("취소", null)
+                .show();
     }
 
     @Override protected void onResume() {
@@ -262,9 +369,40 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void requestVpn() {
+        if (DnsVpnService.running) { toast("이미 연결돼 있어요."); return; }
+        Intent consent;
+        try {
+            consent = VpnService.prepare(this);
+        } catch (Exception e) {
+            Store.log(this, "❌ VPN 준비 실패: " + e.getMessage());
+            toast("VPN을 쓸 수 없어요. 교육청 정책으로 막혔을 수 있어요.");
+            return;
+        }
+        if (consent != null) {
+            try { startActivityForResult(consent, REQ_VPN); }
+            catch (Exception e) {
+                Store.log(this, "❌ VPN 허용 창을 열 수 없음: " + e.getMessage());
+                toast("VPN 허용 창을 열 수 없어요. 교육청 정책으로 막혔을 수 있어요.");
+            }
+        } else {
+            startVpn();
+        }
+    }
+
+    private void startVpn() {
+        try { startService(new Intent(this, DnsVpnService.class)); }
+        catch (Exception e) { Store.log(this, "❌ VPN 서비스 시작 실패: " + e.getMessage()); }
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_VPN) {
+            if (resultCode == RESULT_OK) startVpn();
+            else Store.log(this, "⚠️ VPN 연결 허용이 취소됨");
+            return;
+        }
         if (requestCode != REQ_CAPTURE) return;
         if (resultCode != RESULT_OK || data == null) {
             Store.log(this, "⚠️ 화면 사진 허용이 취소됨");
@@ -310,6 +448,10 @@ public class MainActivity extends Activity {
         }
         summary.setText("점검 결과: " + pass + " / " + rows.size() + " 통과" + (pass == rows.size() ? "  🎉" : ""));
         summary.setTextColor(pass == rows.size() ? 0xFF15803D : 0xFF111827);
+
+        whoView.setText("👤 " + Store.who(this) + " 태블릿");
+        boolean ai = Store.blockAi(this);
+        aiBtn.setText(ai ? "🤖 AI 차단 시험: 켜짐 (누르면 끄기)" : "AI 차단 시험: 꺼짐 (누르면 켜기)");
 
         boolean on = Store.blockOn(this);
         blockBtn.setText(on ? "🚫 유튜브 차단 시험: 켜짐 (누르면 끄기)" : "유튜브 차단 시험: 꺼짐 (누르면 켜기)");
