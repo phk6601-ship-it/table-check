@@ -37,8 +37,8 @@ jobs:
       - name: 다운로드용 릴리스에 올리기
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: test
-          name: 태블릿 점검 (시험용)
+          tag_name: test2
+          name: 태블릿 점검 (시험용 2탄)
           body: 태블릿에서 아래 tablet-check-test.apk 를 눌러 내려받아 설치하세요.
           files: tablet-check-test.apk
           make_latest: true

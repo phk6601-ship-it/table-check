@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">태블릿 점검</string>
-    <string name="acc_desc">선생님이 수업 관리 기능(유튜브 차단, 사용 중인 앱·사이트 확인, 잠금 화면)을 시험해 보려고 설치한 앱입니다. 시험용이라 기록은 이 태블릿 안에만 남고 밖으로 보내지 않습니다. 입력한 글자나 메시지 내용은 읽지 않습니다.</string>
     <color name="icon_bg">#2563EB</color>
 </resources>

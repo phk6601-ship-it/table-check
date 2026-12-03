@@ -1,8 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!--
+      시험용 2탄: 구글 Play 프로텍트 '강화된 사기 방지'(EFP) 차단 대상 권한
+      (접근성, 알림 접근, SMS)은 쓰지 않는다.
+    -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- 앱 이름(라벨)을 기록에 보여 주기 위해 필요 -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
@@ -23,29 +32,20 @@
             </intent-filter>
         </activity>
 
-        <!-- 유튜브 감지·차단, 브라우저 주소 확인, 잠금 화면 -->
+        <!-- 지금 화면에 뜬 앱 감지(사용 정보), 유튜브 차단, 잠금 화면 -->
         <service
-            android:name=".WatchService"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_config" />
+            android:name=".GuardService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Classroom management: detects the foreground app during class and shows the teacher's lock screen." />
         </service>
 
-        <!-- 지금 재생 중인 영상 제목(미디어 세션) 확인 -->
+        <!-- 10초마다 작은 화면 사진 -->
         <service
-            android:name=".MediaWatchService"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
+            android:name=".CaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
     </application>
 </manifest>
