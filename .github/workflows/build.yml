@@ -15,21 +15,21 @@ jobs:
       run:
         working-directory: TabletCheck
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-
-      - uses: android-actions/setup-android@v3
 
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: APK 빌드
-        run: gradle assembleDebug --no-daemon
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          gradle assembleDebug --no-daemon
 
       - name: 파일 이름 정리
         run: cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/tablet-check-test.apk"
