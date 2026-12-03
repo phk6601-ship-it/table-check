@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private LinearLayout root, regCard, stepsBox;
     private TextView whoView, sessView, doneView, logView;
-    private Button handBtn;
+    private Button handBtn, sendBtn;
     private String pickedCls = "";
     private final List<Button> clsButtons = new ArrayList<>();
     private boolean busy;
@@ -88,6 +88,11 @@ public class MainActivity extends Activity {
         });
         handBtn.setVisibility(View.GONE);
         root.addView(handBtn);
+        sendBtn = button("📤 선생님께 과제 보내기 (사진·화면)", new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, SubmitActivity.class)); }
+        });
+        sendBtn.setVisibility(View.GONE);
+        root.addView(sendBtn);
 
         if (!Cfg.configured()) {
             root.addView(text("⚠️ 서버 설정이 아직 안 된 버전이에요. 선생님께 알려 주세요.", 16, 0xFFB91C1C, true));
@@ -444,6 +449,7 @@ public class MainActivity extends Activity {
         else sessView.setText(GuardService.running ? "⚪ 대기 중 (수업이 시작되면 자동으로 연결돼요)" : "⚠️ 관리 서비스가 꺼져 있어요");
 
         handBtn.setVisibility(reg && GuardService.activeNow() ? View.VISIBLE : View.GONE);
+        sendBtn.setVisibility(reg && GuardService.activeNow() ? View.VISIBLE : View.GONE);
         handBtn.setText(GuardService.handSentRecently() ? "✋ 선생님께 알렸어요" : "✋ 선생님께 질문하기");
 
         if (logView.getVisibility() == View.VISIBLE) {

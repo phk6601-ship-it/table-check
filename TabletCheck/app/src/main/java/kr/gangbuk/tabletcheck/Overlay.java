@@ -22,6 +22,7 @@ final class Overlay {
     static final Overlay MAIN = new Overlay();
     static final Overlay CHIP = new Overlay();
     static final Overlay HAND = new Overlay();
+    static final Overlay SEND = new Overlay();
 
     private static final Handler H = new Handler(Looper.getMainLooper());
     private View view;
@@ -114,7 +115,12 @@ final class Overlay {
 
     /** 화면 오른쪽 가운데에 떠 있는 작은 버튼 (✋ 질문). 다른 앱 사용을 막지 않는다. */
     boolean button(Context ctx, String text, int color, final Runnable onTap) {
-        String k = "btn:" + text + ":" + color;
+        return button(ctx, text, color, 0, onTap);
+    }
+
+    /** yOffset: 화면 가운데에서 아래로 얼마나 내릴지(px) */
+    boolean button(Context ctx, String text, int color, int yOffset, final Runnable onTap) {
+        String k = "btn:" + text + ":" + color + ":" + yOffset;
         if (view != null && k.equals(key)) return true;
         hide();
         Context app = ctx.getApplicationContext();
@@ -135,6 +141,7 @@ final class Overlay {
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
         lp.x = 6;
+        lp.y = yOffset;
         try {
             wm.addView(t, lp);
             view = t;

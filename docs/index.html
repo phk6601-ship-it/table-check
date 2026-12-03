@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#1d4ed8">
 <link rel="manifest" href="manifest.webmanifest">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
   :root {
     --bg:#f4f6fa; --card:#fff; --line:#e3e7ee; --text:#18212f; --sub:#667085;
@@ -129,6 +130,14 @@
   #presenter img { max-width:100vw; max-height:100vh; object-fit:contain; }
   #presenter .pname { position:absolute; left:20px; top:16px; color:#fff; font-size:26px; font-weight:800; text-shadow:0 2px 8px #000; }
   #presenter .phint { position:absolute; right:20px; bottom:14px; color:#cbd5e1; font-size:15px; }
+  .subgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; max-height:60vh; overflow:auto; }
+  .subcell { border:1px solid var(--line); border-radius:12px; padding:8px; background:#fff; }
+  .subcell.none { background:#f8fafc; color:var(--gray); }
+  .subcell .sh { display:flex; justify-content:space-between; font-weight:700; font-size:14px; margin-bottom:6px; }
+  .subcell .thumbs { display:flex; gap:4px; flex-wrap:wrap; }
+  .subcell img { width:72px; height:72px; object-fit:cover; border-radius:8px; cursor:zoom-in; border:1px solid var(--line); }
+  .subbadge { font-size:11px; padding:2px 7px; border-radius:999px; background:#ccfbf1; color:#0f766e; }
+  .viewimg { width:100%; max-height:76vh; object-fit:contain; background:#0f172a; border-radius:12px; display:block; }
   #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#111827; color:#fff; padding:12px 18px; border-radius:12px; z-index:60; font-size:14px; max-width:90vw; }
   .setup-warn { background:var(--orange-soft); color:var(--orange); padding:12px 16px; border-radius:12px; margin-bottom:12px; font-weight:600; }
 
@@ -189,7 +198,7 @@
         </div>
       </div>
       <div id="idleAlert" class="alertline hidden"></div>
-      <div class="form-row"><button id="btnLastReport" class="hidden">📋 지난 수업 기록 보기</button></div>
+      <div class="form-row"><button id="btnLastReport" class="hidden">📋 지난 수업 기록 보기</button><button id="btnPastSubs">📥 지난 제출물 (7일)</button></div>
       <table class="roster-table">
         <thead><tr><th>번호</th><th>이름</th><th>태블릿</th><th>마지막 확인</th></tr></thead>
         <tbody id="idleRoster"></tbody>
@@ -230,6 +239,9 @@
           </div>
           <button class="toggle" id="tgFocus" title="학생이 다른 앱으로 나가면 보낸 링크 화면으로 되돌려요">🎯 집중 모드</button>
           <button id="btnMsg" title="선택한 학생(없으면 전체) 태블릿에 메시지를 6초 동안 크게 띄워요">💬 메시지 보내기</button>
+          <button id="btnFile" title="이미지·PDF를 학생 태블릿에 바로 띄워요 (10MB까지)">📎 자료 보내기</button>
+          <button id="btnSubs" title="학생들이 보낸 과제 사진">📥 제출함</button>
+          <input type="file" id="fileInput" accept="image/*,application/pdf" class="hidden">
         </div>
         <div class="tips">
           💡 <b>유튜브 링크</b>는 유튜브를 차단 중이어도 열려요 · <b>🎯 집중 모드</b>를 켜면 다른 앱으로 나간 학생을 보낸 링크로 되돌려요 · 창을 닫은 학생이 있으면 <b>같은 링크를 다시 보내면</b> 돼요 · 몇 명만 보내려면 칸 왼쪽 위 ☐ 체크
@@ -296,6 +308,46 @@
       <button id="btnReportClose" class="primary">닫기</button>
     </div>
     <div class="print-target-report" id="reportBody"></div>
+  </div>
+</div>
+
+<!-- 제출함 -->
+<div id="mSubs" class="modal hidden">
+  <div class="sheet">
+    <div class="top">
+      <h2 id="subsTitle">📥 제출함</h2>
+      <span class="spacer"></span>
+      <button id="btnSubsZip" class="primary">⬇ 전체 내려받기 (zip)</button>
+      <button id="btnSubsClose">닫기</button>
+    </div>
+    <p class="muted" id="subsInfo"></p>
+    <div class="subgrid" id="subsGrid"></div>
+  </div>
+</div>
+
+<!-- 제출물 크게 보기 -->
+<div id="mView" class="modal hidden" style="z-index:60">
+  <div class="sheet">
+    <div class="top">
+      <h2 id="viewTitle"></h2>
+      <span class="spacer"></span>
+      <button id="btnViewDown">⬇ 내려받기</button>
+      <button id="btnViewClose" class="primary">닫기</button>
+    </div>
+    <img id="viewImg" class="viewimg" alt="">
+  </div>
+</div>
+
+<!-- 지난 제출물 -->
+<div id="mPast" class="modal hidden">
+  <div class="sheet" style="max-width:640px">
+    <div class="top">
+      <h2>📥 지난 제출물</h2>
+      <span class="spacer"></span>
+      <button id="btnPastClose">닫기</button>
+    </div>
+    <p class="muted">이 반에서 최근 7일 동안 받은 제출물이에요. 7일이 지나면 자동으로 지워지니 필요한 건 내려받아 두세요.</p>
+    <div id="pastList"></div>
   </div>
 </div>
 
@@ -368,6 +420,13 @@
     <h3>설치 현황</h3>
     <ul>
       <li>수업 전 화면 명단에서 평일 학교 시간에 <b>20분 넘게 연결이 없는 태블릿</b>은 빨갛게 표시돼요(앱 삭제·꺼짐·와이파이 확인).</li>
+    </ul>
+    <h3>📎 자료 보내기 · 📥 과제 제출</h3>
+    <ul>
+      <li><b>📎 자료 보내기</b>: 이미지나 PDF(10MB까지)를 고르면 학생 태블릿에 바로 열려요. ☐로 고른 학생이 있으면 그 학생에게만 가요. 학생은 「태블릿에 저장」으로 남길 수 있어요.</li>
+      <li>학생은 태블릿 오른쪽 <b>📤 제출</b> 버튼(또는 앱의 「선생님께 과제 보내기」)으로 사진 찍기·사진첩·방금 화면을 보낼 수 있어요.</li>
+      <li><b>📥 제출함</b>에서 번호별로 모아 보고, 누르면 크게 보이고, <b>전체 내려받기(zip)</b>가 돼요. 칸에도 📤 개수가 표시돼요.</li>
+      <li>제출물은 <b>7일 동안</b> 보관돼요(수업 전 화면 「📥 지난 제출물」). 보낸 자료는 그 반 다음 수업을 시작할 때 지워져요.</li>
     </ul>
     <h3>메시지(경고) 보내기</h3>
     <ul>
@@ -614,6 +673,13 @@ function ensureLiveSubs(on) {
   if (!on) return;
   const c = cur, started = sessions[c].startedAt;
   ensureLiveSubs.unsub.push(onValue(ref(db, `classes/${c}/thumbs`), s => { thumbs = s.val() || {}; renderGrid(); }));
+  subsData = {};
+  ensureLiveSubs.unsub.push(onValue(ref(db, `classes/${c}/subs/${started}`), s => {
+    subsData = s.val() || {};
+    updateSubsButton();
+    renderGrid();
+    if (!$("#mSubs").classList.contains("hidden") && subsView.live) renderSubs();
+  }));
   evInitDone = false;
   $("#events").innerHTML = "";
   ensureLiveSubs.unsub.push(onChildAdded(query(ref(db, `classes/${c}/events`), limitToLast(150)), s => {
@@ -763,6 +829,8 @@ function renderGrid() {
     el.querySelector(".app").textContent = desc;
     const bx = el.querySelector(".badges"); bx.innerHTML = "";
     for (const [k, t] of badges) { const b = document.createElement("span"); b.className = "badge " + k; b.textContent = t; bx.appendChild(b); }
+    const subCount = Object.keys((subsData && subsData[n]) || {}).length;
+    if (subCount) { const b = document.createElement("span"); b.className = "badge subbadge"; b.textContent = `📤 ${subCount}`; bx.appendChild(b); }
     const th = thumbs[n];
     const shot = el.querySelector(".shot");
     if (th && th.img && th.ts >= s.startedAt) {
@@ -817,6 +885,9 @@ async function startSession(observe = false) {
   await remove(ref(db, `classes/${cur}/events`)).catch(() => {});
   await remove(ref(db, `classes/${cur}/thumbs`)).catch(() => {});
   await remove(ref(db, `classes/${cur}/live`)).catch(() => {});
+  await remove(ref(db, `classes/${cur}/files`)).catch(() => {});
+  await remove(ref(db, `classes/${cur}/fileData`)).catch(() => {});
+  cleanOldSubs(cur).catch(() => {});
   await set(sref(), {
     active: true, teacher: me.email, teacherName: me.name,
     startedAt: t, endsAt: t + SESSION_MIN * 60000,
@@ -834,6 +905,11 @@ $("#btnTakeover").onclick = () => {
   startSession(false).catch(e => toast("실패: " + e.message));
 };
 async function endSession(c, auto) {
+  const ss = sessions[c];
+  if (ss && ss.startedAt) {
+    const cnt = Object.values(subsData || {}).reduce((a, v) => a + Object.keys(v || {}).length, 0);
+    await set(ref(db, `classes/${c}/subsIndex/${ss.startedAt}`), { startedAt: ss.startedAt, endedAt: now(), teacherName: ss.teacherName || "", count: cnt }).catch(() => {});
+  }
   await update(ref(db, `classes/${c}/session`), { active: false, lock: false, liveNum: null, focus: false, endedAt: now() });
   await remove(ref(db, `classes/${c}/thumbs`)).catch(() => {});
   await remove(ref(db, `classes/${c}/live`)).catch(() => {});
@@ -986,7 +1062,8 @@ const REPORT_COLS = [
   ["focus", "집중 모드 복귀", m => /집중 모드/.test(m)],
   ["cut", "끊김", m => /연결 끊김/.test(m)],
   ["cap", "화면 공유 꺼짐", m => /화면 공유가 꺼짐|화면 공유를 허용하지 않음/.test(m)],
-  ["hand", "질문", m => /질문 있어요/.test(m)]
+  ["hand", "질문", m => /질문 있어요/.test(m)],
+  ["sub", "과제 제출", m => /과제 제출/.test(m)]
 ];
 let lastReportRows = null, lastReportTitle = "";
 async function showReport(c) {
@@ -1065,6 +1142,172 @@ $("#btnPresent").onclick = openPresenter;
 $("#presenter").onclick = closePresenter;
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) $("#presenter").classList.add("hidden"); });
 
+/* 📎 자료 보내기 */
+const CHUNK = 500000;
+$("#btnFile").onclick = () => $("#fileInput").click();
+$("#fileInput").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  const isPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+  const isImg = f.type.startsWith("image/");
+  if (!isPdf && !isImg) { toast("이미지나 PDF만 보낼 수 있어요."); return; }
+  try {
+    let blob = f, name = f.name;
+    if (isImg && f.size > 1500000) { blob = await shrinkImage(f, 2400, 0.82); name = name.replace(/\.[^.]+$/, "") + ".jpg"; }
+    if (blob.size > 10 * 1024 * 1024) { toast("10MB보다 큰 파일은 드라이브에 올리고 링크로 보내 주세요."); return; }
+    const nums = [...selected];
+    const target = nums.length ? `${nums.length}명` : "전체";
+    if (!confirm(`「${name}」을(를) ${target} 태블릿에 보낼까요?`)) return;
+    const b64 = await toBase64(blob);
+    const id = push(ref(db, `classes/${cur}/files`)).key;
+    const chunks = Math.ceil(b64.length / CHUNK);
+    for (let i = 0; i < chunks; i++) {
+      toast(`자료 올리는 중… ${i + 1}/${chunks}`, 60000);
+      await set(ref(db, `classes/${cur}/fileData/${id}/${i}`), b64.slice(i * CHUNK, (i + 1) * CHUNK));
+    }
+    const meta = { id, name, type: isPdf ? "pdf" : "image", size: blob.size, chunks, ts: now(), to: nums.length ? nums.join(",") : "all" };
+    await set(ref(db, `classes/${cur}/files/${id}`), meta);
+    await update(sref(), { file: meta });
+    addEvent("📎 " + (nums.length ? nums.map(n => n + "번").join(", ") : "전체"), `자료 보냄: ${name}`, now(), false);
+    toast(`${target} 태블릿으로 보냈어요. 몇 초 안에 열려요.`);
+  } catch (err) {
+    toast("보내지 못했어요: " + err.message, 5000);
+  }
+};
+function toBase64(blob) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
+}
+function shrinkImage(file, maxSide, q) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const sc = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? res(b) : rej(new Error("이미지 변환 실패")), "image/jpeg", q);
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = () => rej(new Error("이미지를 열 수 없어요"));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+/* 📥 제출함 */
+let subsData = {};
+const subsView = { c: null, sid: null, data: {}, live: true, title: "" };
+function subTotal(d) { return Object.values(d || {}).reduce((a, v) => a + Object.keys(v || {}).length, 0); }
+function updateSubsButton() {
+  const total = subTotal(subsData);
+  const who = Object.keys(subsData || {}).length;
+  $("#btnSubs").textContent = total ? `📥 제출함 (${who}명 · ${total}개)` : "📥 제출함";
+}
+$("#btnSubs").onclick = () => {
+  const s = sessions[cur];
+  Object.assign(subsView, { c: cur, sid: s.startedAt, data: subsData, live: true, title: `📥 제출함 · ${GRADE}학년 ${cur}반 (지금 수업)` });
+  renderSubs(); $("#mSubs").classList.remove("hidden");
+};
+function renderSubs() {
+  if (subsView.live) subsView.data = subsData;
+  const d = subsView.data || {}, c = subsView.c;
+  $("#subsTitle").textContent = subsView.title;
+  const numSet = new Set(Object.keys(rosterOf(c)));
+  Object.keys(d).forEach(n => numSet.add(n));
+  const nums = [...numSet].map(Number).sort((a, b) => a - b).map(String);
+  const done = nums.filter(n => d[n] && Object.keys(d[n]).length).length;
+  $("#subsInfo").textContent = `낸 학생 ${done}명 / 전체 ${nums.length}명 · 사진을 누르면 크게 보여요.`;
+  const grid = $("#subsGrid"); grid.innerHTML = "";
+  for (const n of nums) {
+    const items = Object.entries(d[n] || {}).sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
+    const cell = document.createElement("div"); cell.className = "subcell" + (items.length ? "" : " none");
+    const h = document.createElement("div"); h.className = "sh";
+    const nm = rosterOf(c)[n] || (items[0] && items[0][1].name) || "";
+    const a = document.createElement("span"); a.textContent = `${n} ${nm}`;
+    const b = document.createElement("span"); b.textContent = items.length ? `✅ ${items.length}` : "미제출";
+    h.append(a, b); cell.appendChild(h);
+    const th = document.createElement("div"); th.className = "thumbs";
+    items.forEach(([id, it], i) => {
+      const im = document.createElement("img"); im.src = "data:image/jpeg;base64," + it.img;
+      im.title = `${it.kind || ""} ${it.ts ? fmtTime(it.ts) : ""}`;
+      im.onclick = () => openView(c, n, nm, i + 1, it);
+      th.appendChild(im);
+    });
+    cell.appendChild(th); grid.appendChild(cell);
+  }
+}
+let viewing = null;
+function subFileName(c, n, nm, i, it) {
+  const t = it.ts ? new Date(it.ts) : new Date();
+  const p = x => String(x).padStart(2, "0");
+  return `${GRADE}-${c}_${p(n)}_${nm}_${i}_${p(t.getMonth() + 1)}${p(t.getDate())}.jpg`;
+}
+function openView(c, n, nm, i, it) {
+  viewing = { name: subFileName(c, n, nm, i, it), img: it.img };
+  $("#viewTitle").textContent = `${n}번 ${nm} · ${i}번째 (${it.kind || "사진"}${it.ts ? " · " + fmtTime(it.ts) : ""})`;
+  $("#viewImg").src = "data:image/jpeg;base64," + it.img;
+  $("#mView").classList.remove("hidden");
+}
+function downloadB64(name, b64, mime = "image/jpeg") {
+  const bin = atob(b64), arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([arr], { type: mime })); a.download = name; a.click();
+}
+$("#btnViewDown").onclick = () => { if (viewing) downloadB64(viewing.name, viewing.img); };
+$("#btnViewClose").onclick = () => $("#mView").classList.add("hidden");
+$("#mView").onclick = e => { if (e.target.id === "mView") $("#mView").classList.add("hidden"); };
+$("#btnSubsClose").onclick = () => $("#mSubs").classList.add("hidden");
+$("#mSubs").onclick = e => { if (e.target.id === "mSubs") $("#mSubs").classList.add("hidden"); };
+$("#btnSubsZip").onclick = async () => {
+  const d = subsView.data || {}, c = subsView.c;
+  if (!subTotal(d)) { toast("아직 제출물이 없어요."); return; }
+  if (typeof JSZip === "undefined") { toast("압축 도구를 불러오지 못했어요. 사진을 하나씩 내려받아 주세요."); return; }
+  const zip = new JSZip();
+  for (const [n, items] of Object.entries(d)) {
+    const nm = rosterOf(c)[n] || "";
+    Object.values(items || {}).sort((a, b) => (a.ts || 0) - (b.ts || 0)).forEach((it, i) => zip.file(subFileName(c, n, nm, i + 1, it), it.img, { base64: true }));
+  }
+  const blob = await zip.generateAsync({ type: "blob" });
+  const t = new Date(subsView.sid || now()), p = x => String(x).padStart(2, "0");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = `${GRADE}-${c} 제출물 ${t.getMonth() + 1}월${t.getDate()}일 ${p(t.getHours())}시${p(t.getMinutes())}분.zip`;
+  a.click();
+};
+
+/* 지난 제출물 (7일 보관) */
+const KEEP_MS = 7 * 24 * 3600 * 1000;
+async function cleanOldSubs(c) {
+  const idx = (await get(ref(db, `classes/${c}/subsIndex`))).val() || {};
+  for (const [sid, v] of Object.entries(idx)) {
+    if (now() - Number(v.startedAt || sid) > KEEP_MS) {
+      await remove(ref(db, `classes/${c}/subs/${sid}`)).catch(() => {});
+      await remove(ref(db, `classes/${c}/subsIndex/${sid}`)).catch(() => {});
+    }
+  }
+}
+$("#btnPastSubs").onclick = async () => {
+  const c = cur;
+  await cleanOldSubs(c).catch(() => {});
+  const idx = (await get(ref(db, `classes/${c}/subsIndex`))).val() || {};
+  const box = $("#pastList"); box.innerHTML = "";
+  const list = Object.entries(idx).sort((a, b) => Number(b[0]) - Number(a[0]));
+  if (!list.length) box.innerHTML = '<div class="muted">최근 7일 동안 받은 제출물이 없어요.</div>';
+  for (const [sid, v] of list) {
+    const row = document.createElement("div"); row.className = "list-item";
+    const sp = document.createElement("span"); sp.className = "grow";
+    sp.textContent = `${new Date(Number(v.startedAt || sid)).toLocaleString("ko-KR", { month: "long", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" })} · ${v.teacherName || ""} · ${v.count || 0}개`;
+    const btn = document.createElement("button"); btn.textContent = "열기";
+    btn.onclick = async () => {
+      const data = (await get(ref(db, `classes/${c}/subs/${sid}`))).val() || {};
+      Object.assign(subsView, { c, sid: Number(sid), data, live: false, title: `📥 ${GRADE}학년 ${c}반 제출물 · ${sp.textContent}` });
+      $("#mPast").classList.add("hidden");
+      renderSubs(); $("#mSubs").classList.remove("hidden");
+    };
+    row.append(sp, btn); box.appendChild(row);
+  }
+  $("#mPast").classList.remove("hidden");
+};
+$("#btnPastClose").onclick = () => $("#mPast").classList.add("hidden");
+$("#mPast").onclick = e => { if (e.target.id === "mPast") $("#mPast").classList.add("hidden"); };
+
 /* 자동 종료·타이머 */
 setInterval(() => {
   if (!me) return;
@@ -1107,7 +1350,7 @@ function closeLive(write = true) {
 }
 $("#btnLiveClose").onclick = () => closeLive(true);
 $("#mLive").onclick = e => { if (e.target.id === "mLive") closeLive(true); };
-document.addEventListener("keydown", e => { if (e.key === "Escape") { closeLive(true); $("#mAdmin").classList.add("hidden"); $("#mHelp").classList.add("hidden"); $("#mMsg").classList.add("hidden"); $("#mAllow").classList.add("hidden"); $("#mReport").classList.add("hidden"); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeLive(true); $("#mAdmin").classList.add("hidden"); $("#mHelp").classList.add("hidden"); $("#mMsg").classList.add("hidden"); $("#mAllow").classList.add("hidden"); $("#mReport").classList.add("hidden"); $("#mSubs").classList.add("hidden"); $("#mView").classList.add("hidden"); $("#mPast").classList.add("hidden"); } });
 
 /* ───────── 관리 ───────── */
 $("#btnAdmin").onclick = () => { $("#mAdmin").classList.remove("hidden"); openAdminTab("roster"); };

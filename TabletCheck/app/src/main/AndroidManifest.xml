@@ -43,6 +43,23 @@
                 android:value="Classroom management: detects the foreground app during class and shows the teacher's lock screen." />
         </service>
 
+        <!-- 선생님이 보낸 자료 보기 -->
+        <activity
+            android:name=".FileViewerActivity"
+            android:exported="false" />
+
+        <!-- 📤 과제 제출 -->
+        <activity
+            android:name=".SubmitActivity"
+            android:exported="false" />
+
+        <!-- 카메라로 찍은 사진을 앱 안 임시 폴더에 받는 통로 -->
+        <provider
+            android:name=".ShotProvider"
+            android:authorities="kr.gangbuk.tabletcheck.shots"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <!-- AI 사이트 차단: 태블릿 안에서만 도는 DNS 필터 VPN -->
         <service
             android:name=".DnsVpnService"

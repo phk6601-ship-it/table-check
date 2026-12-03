@@ -104,7 +104,7 @@ public class GuardService extends Service {
     private volatile long handSentUntil;
 
     // 네트워크 스레드 전용
-    private long lastPoll, lastStatus, lastSeen, lastLinkTs, lastCapReq, lastVpnCheck, lastMsgTs;
+    private long lastPoll, lastStatus, lastSeen, lastLinkTs, lastCapReq, lastVpnCheck, lastMsgTs, lastFileTs;
     private volatile boolean statusDirty = true;
     private volatile boolean handPending, appsPending;
     private volatile String curApp = "", curPkg = "";
@@ -179,6 +179,9 @@ public class GuardService extends Service {
 
     static boolean activeNow() { return sessActive && System.currentTimeMillis() < sessEndsAt; }
 
+    /** 지금 수업의 고유 번호(시작 시각). 과제 제출 위치에 쓰인다. */
+    static long sessionId() { return sessStartedAt; }
+
     // ───────────────────────── 메인 스레드: 1초마다 적용 ─────────────────────────
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -210,8 +213,11 @@ public class GuardService extends Service {
         if (act && !sLock) {
             boolean sent = System.currentTimeMillis() < handSentUntil;
             Overlay.HAND.button(this, sent ? "✋ 보냈어요" : "✋ 질문", sent ? 0xE615803D : 0xD92563EB, handTap);
+            int y = Math.round(78 * getResources().getDisplayMetrics().density);
+            Overlay.SEND.button(this, "📤 제출", 0xD90F766E, y, sendTap);
         } else {
             Overlay.HAND.hide();
+            Overlay.SEND.hide();
         }
 
         if (!act || sLock) return;
@@ -290,6 +296,15 @@ public class GuardService extends Service {
         gameCache.put(pkg, game);
         return game;
     }
+
+    private final Runnable sendTap = new Runnable() {
+        @Override public void run() {
+            java.io.File shot = CaptureService.snapshot(GuardService.this);
+            Intent i = new Intent(GuardService.this, SubmitActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (shot != null) i.putExtra(SubmitActivity.EXTRA_SHOT, shot.getAbsolutePath());
+            try { startActivity(i); } catch (Exception ignored) {}
+        }
+    };
 
     private final Runnable handTap = new Runnable() {
         @Override public void run() { raiseHand(); }
@@ -536,6 +551,18 @@ public class GuardService extends Service {
                 }
             }
         }
+        JSONObject file = s.optJSONObject("file");
+        if (file != null) {
+            long ts = file.optLong("ts");
+            if (ts > lastFileTs) {
+                lastFileTs = ts;
+                String to = file.optString("to", "all");
+                boolean recent = System.currentTimeMillis() - ts < 10 * 60_000;
+                if (recent && ("all".equals(to) || Arrays.asList(to.split(",")).contains(Store.num(this)))) {
+                    fetchFile(file);
+                }
+            }
+        }
         long capReq = s.optLong("captureReq");
         if (capReq > lastCapReq) {
             lastCapReq = capReq;
@@ -550,6 +577,7 @@ public class GuardService extends Service {
         sessActive = true;
         lastLinkTs = 0;
         lastMsgTs = 0;
+        lastFileTs = 0;
         appsPending = true;
         lastCapReq = s.optLong("captureReq");
         statusDirty = true;
@@ -578,6 +606,7 @@ public class GuardService extends Service {
                 Overlay.MAIN.hide();
                 Overlay.CHIP.hide();
                 Overlay.HAND.hide();
+                Overlay.SEND.hide();
                 linkPkg = null;
                 ytAllowed = false;
                 stopService(new Intent(GuardService.this, CaptureService.class));
@@ -617,6 +646,52 @@ public class GuardService extends Service {
         } catch (Exception ignored) {
             lastStatus = System.currentTimeMillis() - Cfg.STATUS_MS + 5000;   // 5초 뒤 다시 시도
         }
+    }
+
+    /** 선생님이 보낸 자료를 나눠 받아 합친 뒤 화면에 띄운다 (별도 스레드). */
+    private void fetchFile(final JSONObject meta) {
+        final String id = meta.optString("id", "");
+        final int chunks = meta.optInt("chunks", 0);
+        final String name = meta.optString("name", "자료");
+        final String type = meta.optString("type", "image");
+        if (id.isEmpty() || chunks <= 0 || chunks > 60) return;
+        final String cls = Store.cls(this);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    StringBuilder b64 = new StringBuilder();
+                    for (int i = 0; i < chunks; i++) {
+                        String part = Fb.getString(GuardService.this, "classes/" + cls + "/fileData/" + id + "/" + i);
+                        if (part == null) throw new IllegalStateException("조각 " + i + " 없음");
+                        b64.append(part);
+                    }
+                    byte[] data = android.util.Base64.decode(b64.toString(), android.util.Base64.DEFAULT);
+                    java.io.File dir = new java.io.File(getCacheDir(), "files");
+                    //noinspection ResultOfMethodCallIgnored
+                    dir.mkdirs();
+                    String safe = name.replaceAll("[\\/:*?\"<>|]", "_");
+                    final java.io.File f = new java.io.File(dir, id + "_" + safe);
+                    java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+                    o.write(data);
+                    o.close();
+                    event("📎 자료 받음: " + name);
+                    main.post(new Runnable() {
+                        @Override public void run() {
+                            try {
+                                startActivity(new Intent(GuardService.this, FileViewerActivity.class)
+                                        .putExtra(FileViewerActivity.EXTRA_PATH, f.getAbsolutePath())
+                                        .putExtra(FileViewerActivity.EXTRA_NAME, name)
+                                        .putExtra(FileViewerActivity.EXTRA_TYPE, type)
+                                        .putExtra(FileViewerActivity.EXTRA_FROM, sessTeacher)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                            } catch (Exception ignored) {}
+                        }
+                    });
+                } catch (Exception e) {
+                    event("❌ 자료를 받지 못함: " + name);
+                }
+            }
+        }).start();
     }
 
     private void pushHand() {

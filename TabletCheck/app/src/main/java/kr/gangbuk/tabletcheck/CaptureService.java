@@ -40,6 +40,7 @@ public class CaptureService extends Service {
 
     static volatile boolean running;
     static volatile boolean live;
+    private static CaptureService instance;
 
     static final int THUMB_MS = 10_000, LIVE_MS = 1_000;
     static final int CAP_LONG = 1600, LIVE_LONG = 1080, THUMB_LONG = 480;
@@ -98,6 +99,7 @@ public class CaptureService extends Service {
             vd = mp.createVirtualDisplay("class-guard", cw, ch, dpi,
                     DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, bg);
             running = true;
+            instance = this;
             lastThumb = 0;
             lastThumbHash = 0;
             Store.log(this, "📸 화면 공유 시작");
@@ -188,6 +190,23 @@ public class CaptureService extends Service {
         }
     }
 
+    /** 📤 제출용: 지금 화면을 사진 파일로 (화면 공유 중일 때만) */
+    static java.io.File snapshot(Context c) {
+        CaptureService s = instance;
+        if (s == null || !running) return null;
+        try {
+            Bitmap b = s.currentBitmap();
+            if (b == null) return null;
+            java.io.File f = new java.io.File(ShotProvider.dir(c), "screen_" + System.currentTimeMillis() + ".jpg");
+            java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+            b.compress(Bitmap.CompressFormat.JPEG, 85, o);
+            o.close();
+            return f;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private static byte[] jpeg(Bitmap b, int longSide, int quality) {
         Bitmap s = b;
         int l = Math.max(b.getWidth(), b.getHeight());
@@ -252,6 +271,7 @@ public class CaptureService extends Service {
         boolean was = running;
         running = false;
         live = false;
+        instance = null;
         if (bg != null) bg.removeCallbacks(snap);
         try { if (vd != null) vd.release(); } catch (Exception ignored) {}
         try { if (reader != null) reader.close(); } catch (Exception ignored) {}
