@@ -248,7 +248,7 @@
     <div data-ap="roster">
       <div class="form-row">
         <select id="rosterCls"></select>
-        <span class="muted">한 줄에 한 명씩 「번호 이름」으로 붙여 넣으세요. 엑셀·나이스에서 두 칸을 복사해도 돼요.</span>
+        <span class="muted">한 줄에 한 명씩 「번호 이름」, 여러 반을 한 번에 넣을 때는 「반 번호 이름」으로 붙여 넣으세요.</span>
       </div>
       <textarea class="roster" id="rosterText" placeholder="1 김철수&#10;2 이영희&#10;3 박민수"></textarea>
       <div class="form-row">
@@ -788,6 +788,9 @@ async function saveAllRosters() {
 $("#btnRosterSave").onclick = async () => {
   const c = $("#rosterCls").value;
   if (c === "all") return saveAllRosters();
+  // 「반 번호 이름」 형식(맨 앞 숫자 두 개)이면 선택된 반과 상관없이 전체 저장으로 처리
+  const filled = $("#rosterText").value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  if (filled.length && filled.every(L => /^\d\s*[반\-.,)]?\s*\d{1,2}\s*[.)\-:,번]?\s*[^\d\s]/.test(L))) return saveAllRosters();
   const names = {}, hashes = {}, bad = [];
   for (const line of $("#rosterText").value.split(/\r?\n/)) {
     const L = line.trim(); if (!L) continue;
