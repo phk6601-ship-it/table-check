@@ -5,8 +5,8 @@ final class Cfg {
     private Cfg() {}
 
     // ★ 선생님 Firebase 프로젝트 값 (firebaseConfig의 apiKey, databaseURL)
-    static final String API_KEY = "__FIREBASE_API_KEY__";
-    static final String DB_URL = "__FIREBASE_DATABASE_URL__";
+    static final String API_KEY = "AIzaSyB-RZp0BDcq4JwsIux2RPRHPLVYvidqGj8";
+    static final String DB_URL = "https://table-guard-default-rtdb.asia-southeast1.firebasedatabase.app";
 
     static final int GRADE = 6;
     static final int CLASS_COUNT = 5;

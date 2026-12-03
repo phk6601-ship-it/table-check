@@ -312,13 +312,13 @@ import { getDatabase, ref, onValue, onChildAdded, get, set, update, remove, quer
 
 /* ★ 선생님 Firebase 프로젝트 값 */
 const FIREBASE_CONFIG = {
-  apiKey: "__FIREBASE_API_KEY__",
-  authDomain: "__FIREBASE_AUTH_DOMAIN__",
-  databaseURL: "__FIREBASE_DATABASE_URL__",
-  projectId: "__FIREBASE_PROJECT_ID__",
-  appId: "__FIREBASE_APP_ID__"
+  apiKey: "AIzaSyB-RZp0BDcq4JwsIux2RPRHPLVYvidqGj8",
+  authDomain: "table-guard.firebaseapp.com",
+  databaseURL: "https://table-guard-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "table-guard",
+  appId: "1:314958288195:web:9ca06694f8e531ee764bf6"
 };
-const ADMIN_EMAIL = "__ADMIN_EMAIL__";   // 처음 관리자 (보안 규칙과 같아야 함)
+const ADMIN_EMAIL_HASH = "c27372e3bf3792e5d6882ee48ae16cfa54883f9fdbd309d8ebf7d62aa09390fd";   // 처음 관리자 이메일의 SHA-256 (보안 규칙에 적힌 계정과 같아야 함)
 
 const GRADE = 6, CLASSES = [1, 2, 3, 4, 5], SESSION_MIN = 50, MAX_NUM = 30;
 const APK_URL = "https://github.com/phk6601-ship-it/table-check/releases/download/app/class-guard.apk";
@@ -378,7 +378,7 @@ $("#btnLogout2").onclick = () => signOut(auth);
 onAuthStateChanged(auth, async u => {
   if (!u || u.isAnonymous) { me = null; show("vLogin"); return; }
   const email = (u.email || "").toLowerCase();
-  let tInfo = null, isAdmin = email === ADMIN_EMAIL.toLowerCase();
+  let tInfo = null, isAdmin = (await sha256(email)) === ADMIN_EMAIL_HASH;
   try {
     tInfo = (await get(ref(db, `config/teachers/${ekey(email)}`))).val();
     if (!isAdmin) isAdmin = (await get(ref(db, `config/admins/${ekey(email)}`))).val() === true;
@@ -772,7 +772,8 @@ function watchTeachers() {
     const box = $("#tList"); box.innerHTML = "";
     const head = document.createElement("div"); head.className = "list-item";
     head.innerHTML = `<span class="grow"><b></b> <span class="muted"></span></span><span class="muted">처음 관리자</span>`;
-    head.querySelector("b").textContent = ADMIN_EMAIL; box.appendChild(head);
+    sha256(me.email).then(h => { head.querySelector("b").textContent = h === ADMIN_EMAIL_HASH ? me.email : "(보안 규칙에 등록된 계정)"; });
+    box.appendChild(head);
     for (const k of Object.keys(ts)) {
       const t = ts[k]; const row = document.createElement("div"); row.className = "list-item";
       const sp = document.createElement("span"); sp.className = "grow";
