@@ -158,9 +158,12 @@
       <div class="hero">
         <div style="flex:1;min-width:260px">
           <h2 id="idleTitle"></h2>
-          <div class="muted">「수업 시작」을 누르면 이 반 태블릿만 연결돼요. 유튜브·AI는 기본으로 차단된 상태로 시작하고, 50분이 지나면 자동으로 끝나요.</div>
+          <div class="muted">「수업 시작」은 유튜브·AI를 차단한 상태로, 「관찰만 하기」는 막지 않고 화면과 사용 앱만 보면서 시작해요. 어느 쪽이든 수업 중에 버튼으로 바꿀 수 있고, 50분이 지나면 자동으로 끝나요.</div>
         </div>
-        <button class="primary big" id="btnStart">▶ 수업 시작</button>
+        <div style="display:flex;flex-direction:column;gap:8px;align-items:stretch">
+          <button class="primary big" id="btnStart">▶ 수업 시작</button>
+          <button class="big" id="btnObserve" title="유튜브·AI를 막지 않고, 화면과 사용 앱만 봐요">👀 관찰만 하기로 시작</button>
+        </div>
       </div>
       <table class="roster-table">
         <thead><tr><th>번호</th><th>이름</th><th>태블릿</th><th>마지막 확인</th></tr></thead>
@@ -626,7 +629,7 @@ function addEvent(who, msg, ts, live) {
 
 /* ───────── 수업 시작·종료·조작 ───────── */
 const sref = () => ref(db, `classes/${cur}/session`);
-async function startSession() {
+async function startSession(observe = false) {
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch {}
   const t = now();
   await remove(ref(db, `classes/${cur}/events`)).catch(() => {});
@@ -635,15 +638,17 @@ async function startSession() {
   await set(sref(), {
     active: true, teacher: me.email, teacherName: me.name,
     startedAt: t, endsAt: t + SESSION_MIN * 60000,
-    lock: false, lockMsg: "", blockYt: true, blockAi: true, focus: false, captureReq: 0
+    lock: false, lockMsg: "", blockYt: !observe, blockAi: !observe, focus: false, captureReq: 0
   });
-  toast("수업을 시작했어요. 태블릿이 연결되기까지 최대 30초쯤 걸려요.");
+  toast(observe ? "관찰 모드로 시작했어요. 막지 않고 화면과 사용 앱만 봐요. (연결까지 최대 30초)"
+                : "수업을 시작했어요. 태블릿이 연결되기까지 최대 30초쯤 걸려요.");
 }
-$("#btnStart").onclick = () => startSession().catch(e => toast("시작 실패: " + e.message));
+$("#btnStart").onclick = () => startSession(false).catch(e => toast("시작 실패: " + e.message));
+$("#btnObserve").onclick = () => startSession(true).catch(e => toast("시작 실패: " + e.message));
 $("#btnTakeover").onclick = () => {
   const s = sessions[cur];
   if (!confirm(`${s.teacherName || "다른 선생님"}의 수업을 끝내고 이어받을까요?`)) return;
-  startSession().catch(e => toast("실패: " + e.message));
+  startSession(false).catch(e => toast("실패: " + e.message));
 };
 async function endSession(c, auto) {
   await update(ref(db, `classes/${c}/session`), { active: false, lock: false, liveNum: null, focus: false, endedAt: now() });
