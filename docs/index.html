@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수업 관리 · 선생님</title>
+<meta name="theme-color" content="#1d4ed8">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root {
+    --bg:#f4f6fa; --card:#fff; --line:#e3e7ee; --text:#18212f; --sub:#667085;
+    --blue:#1d4ed8; --blue-soft:#e8efff; --green:#15803d; --green-soft:#e7f6ec;
+    --orange:#b45309; --orange-soft:#fff4e0; --red:#c4302b; --red-soft:#fdecea; --gray:#98a2b3;
+    --r:14px;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--text); font-family:"Pretendard","Malgun Gothic",system-ui,-apple-system,sans-serif; }
+  button { white-space:nowrap; font:inherit; cursor:pointer; border:1px solid var(--line); background:#fff; color:var(--text); border-radius:10px; padding:9px 14px; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.primary { background:var(--blue); border-color:var(--blue); color:#fff; font-weight:700; }
+  button.danger { background:var(--red); border-color:var(--red); color:#fff; font-weight:700; }
+  button.ghost { background:transparent; }
+  input, select, textarea { font:inherit; border:1px solid var(--line); border-radius:10px; padding:9px 12px; background:#fff; color:var(--text); }
+  .hidden { display:none !important; }
+  .center { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:28px; max-width:520px; width:100%; }
+  .panel h1 { margin:0 0 8px; font-size:24px; }
+  .panel p { color:var(--sub); line-height:1.6; }
+  .muted { color:var(--sub); }
+
+  /* 상단 */
+  header { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    padding:10px 18px; background:#fff; border-bottom:1px solid var(--line); }
+  header .brand { font-weight:800; font-size:18px; margin-right:6px; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; }
+  .tab { padding:7px 14px; border-radius:999px; background:#f2f4f7; border:1px solid transparent; font-weight:700; }
+  .tab.on { background:var(--blue); color:#fff; }
+  .tab small { font-weight:500; margin-left:4px; opacity:.85; }
+  .spacer { flex:1; }
+  .me { color:var(--sub); font-size:14px; }
+
+  main { padding:16px 18px 40px; }
+
+  /* 수업 없음 */
+  .hero { background:#fff; border:1px solid var(--line); border-radius:var(--r); padding:28px; display:flex; gap:24px; align-items:center; flex-wrap:wrap; }
+  .hero h2 { margin:0 0 6px; font-size:26px; }
+  .hero .big { font-size:20px; padding:16px 28px; border-radius:14px; }
+  .roster-table { width:100%; border-collapse:collapse; margin-top:16px; background:#fff; border-radius:var(--r); overflow:hidden; border:1px solid var(--line); }
+  .roster-table th, .roster-table td { padding:9px 12px; border-bottom:1px solid var(--line); text-align:left; font-size:14px; }
+  .roster-table th { background:#f8fafc; color:var(--sub); font-weight:600; }
+
+  /* 수업 중 */
+  .controls { background:#fff; border:1px solid var(--line); border-radius:var(--r); padding:12px 14px; display:flex; flex-direction:column; gap:10px; }
+  .controls .crow { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .timer { font-weight:800; font-size:18px; font-variant-numeric:tabular-nums; }
+  .toggle { display:inline-flex; align-items:center; gap:8px; font-weight:700; }
+  .toggle.on { background:var(--red-soft); border-color:var(--red); color:var(--red); }
+  .toggle.lock.on { background:var(--red); color:#fff; }
+  .linkbox { display:flex; gap:6px; flex:1; min-width:300px; }
+  .linkbox input { flex:1; }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:14px; margin-top:14px; }
+  @media (max-width:1100px) { .layout { grid-template-columns:1fr; } }
+  .summary { display:flex; gap:14px; flex-wrap:wrap; margin:0 0 10px; font-size:14px; color:var(--sub); }
+  .summary b { color:var(--text); }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px; }
+  .card { background:#fff; border:2px solid var(--line); border-radius:var(--r); overflow:hidden; cursor:zoom-in; position:relative; }
+  .card.ok { border-color:#cfe9d8; }
+  .card.warn { border-color:#f5c98a; background:var(--orange-soft); }
+  .card.bad { border-color:#f0a19c; background:var(--red-soft); }
+  .card.sel { outline:3px solid var(--blue); outline-offset:-1px; }
+  .card .shot { aspect-ratio:16/10; background:#0f172a; display:flex; align-items:center; justify-content:center; color:#64748b; font-size:13px; }
+  .card .shot img { width:100%; height:100%; object-fit:contain; display:block; }
+  .card.bad .shot img { opacity:.35; }
+  .card .info { padding:8px 10px; }
+  .card .row1 { display:flex; align-items:center; gap:6px; }
+  .card .num { font-weight:800; }
+  .card .name { font-weight:700; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--gray); flex:none; }
+  .ok .dot { background:var(--green); } .warn .dot { background:#f59e0b; } .bad .dot { background:var(--red); }
+  .card .app { font-size:13px; color:var(--sub); margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .badges { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
+  .badge { font-size:11px; padding:2px 7px; border-radius:999px; background:#f2f4f7; color:var(--sub); }
+  .badge.o { background:#ffe9c7; color:var(--orange); } .badge.r { background:#fbd5d2; color:var(--red); }
+  .card .pick { position:absolute; top:6px; left:6px; width:22px; height:22px; accent-color:var(--blue); cursor:pointer; }
+
+  .side { background:#fff; border:1px solid var(--line); border-radius:var(--r); padding:12px; max-height:calc(100vh - 210px); overflow:auto; position:sticky; top:140px; }
+  .side h3 { margin:2px 0 10px; font-size:16px; }
+  .ev { padding:7px 4px; border-bottom:1px dashed var(--line); font-size:13.5px; line-height:1.45; }
+  .ev time { color:var(--gray); font-size:12px; margin-right:6px; font-variant-numeric:tabular-nums; }
+  .ev.hot { background:#fff7ed; }
+
+  /* 모달 */
+  .modal { position:fixed; inset:0; background:rgba(15,23,42,.6); z-index:50; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .sheet { background:#fff; border-radius:18px; width:min(1100px, 100%); max-height:92vh; overflow:auto; padding:18px 20px; }
+  .sheet h2 { margin:0; font-size:20px; }
+  .sheet .top { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .live-img { width:100%; max-height:72vh; object-fit:contain; background:#0f172a; border-radius:12px; display:block; }
+  .admin-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+  .admin-tabs button.on { background:var(--blue-soft); border-color:var(--blue); color:var(--blue); font-weight:700; }
+  .form-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  .list-item { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .list-item .grow { flex:1; }
+  textarea.roster { width:100%; height:300px; font-family:ui-monospace,Consolas,monospace; }
+  .guide { line-height:1.8; }
+  .guide ol { padding-left:22px; }
+  #qr { padding:10px; background:#fff; display:inline-block; border:1px solid var(--line); border-radius:12px; }
+
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#111827; color:#fff; padding:12px 18px; border-radius:12px; z-index:60; font-size:14px; max-width:90vw; }
+  .setup-warn { background:var(--orange-soft); color:var(--orange); padding:12px 16px; border-radius:12px; margin-bottom:12px; font-weight:600; }
+
+  @media print {
+    body * { visibility:hidden; }
+    #printArea, #printArea * { visibility:visible; }
+    #printArea { position:absolute; left:0; top:0; width:100%; }
+    .noprint { display:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 로그인 -->
+<div id="vLogin" class="center hidden">
+  <div class="panel">
+    <h1>수업 관리 · 선생님</h1>
+    <p>등록된 선생님 구글 계정으로 로그인하면 수업 중인 반 학생들의 태블릿을 관리할 수 있어요.</p>
+    <div id="cfgWarn" class="setup-warn hidden">아직 Firebase 설정값이 들어가지 않은 버전이에요.</div>
+    <button class="primary" id="btnLogin">Google로 로그인</button>
+    <p id="loginErr" style="color:var(--red)"></p>
+  </div>
+</div>
+
+<!-- 등록 안 된 계정 -->
+<div id="vDenied" class="center hidden">
+  <div class="panel">
+    <h1>등록되지 않은 계정이에요</h1>
+    <p>관리 선생님께 아래 이메일을 알려 주시고 「선생님 관리」에 추가해 달라고 해 주세요.</p>
+    <p><b id="deniedEmail"></b></p>
+    <button id="btnLogout2">다른 계정으로 로그인</button>
+  </div>
+</div>
+
+<!-- 메인 -->
+<div id="vApp" class="hidden">
+  <header>
+    <span class="brand">수업 관리</span>
+    <div class="tabs" id="tabs"></div>
+    <span class="spacer"></span>
+    <span class="me" id="meName"></span>
+    <button id="btnAdmin" class="hidden">⚙️ 관리</button>
+    <button id="btnLogout" class="ghost">로그아웃</button>
+  </header>
+
+  <main>
+    <!-- 수업 없음 -->
+    <section id="secIdle" class="hidden">
+      <div class="hero">
+        <div style="flex:1;min-width:260px">
+          <h2 id="idleTitle"></h2>
+          <div class="muted">「수업 시작」을 누르면 이 반 태블릿만 연결돼요. 유튜브·AI는 기본으로 차단된 상태로 시작하고, 50분이 지나면 자동으로 끝나요.</div>
+        </div>
+        <button class="primary big" id="btnStart">▶ 수업 시작</button>
+      </div>
+      <table class="roster-table">
+        <thead><tr><th>번호</th><th>이름</th><th>태블릿</th><th>마지막 확인</th></tr></thead>
+        <tbody id="idleRoster"></tbody>
+      </table>
+    </section>
+
+    <!-- 다른 선생님 수업 중 -->
+    <section id="secOther" class="hidden">
+      <div class="hero">
+        <div style="flex:1;min-width:260px">
+          <h2 id="otherTitle"></h2>
+          <div class="muted" id="otherSub"></div>
+        </div>
+        <button class="big" id="btnTakeover">제가 이어받기</button>
+      </div>
+    </section>
+
+    <!-- 내 수업 중 -->
+    <section id="secLive" class="hidden">
+      <div class="controls">
+        <div class="crow">
+          <span class="timer" id="timer">--:--</span>
+          <button id="btnExtend" title="수업 시간 10분 늘리기">+10분</button>
+          <button class="toggle lock" id="tgLock">🔒 전체 잠금</button>
+          <button class="toggle" id="tgYt">유튜브 차단</button>
+          <button class="toggle" id="tgAi">AI 차단</button>
+          <span class="spacer"></span>
+          <button id="btnCapReq" title="화면 공유를 허용하지 않은 학생에게 다시 요청">📸 화면 공유 다시 요청</button>
+          <button class="danger" id="btnEnd">수업 종료</button>
+        </div>
+        <div class="crow">
+          <div class="linkbox">
+            <input id="linkUrl" placeholder="학생 태블릿에서 바로 열 주소 (예: https://...)">
+            <button id="btnLinkAll" class="primary">🔗 전체에 열기</button>
+            <button id="btnLinkSel">선택 학생에게</button>
+          </div>
+          <button class="toggle" id="tgFocus" title="학생이 다른 앱으로 나가면 보낸 링크 화면으로 되돌려요">🎯 집중 모드</button>
+        </div>
+      </div>
+      <div class="layout">
+        <div>
+          <div class="summary" id="summary"></div>
+          <div class="grid" id="grid"></div>
+        </div>
+        <aside class="side">
+          <h3>알림</h3>
+          <div id="events"><div class="muted" style="font-size:13px">수업 중 차단·끊김 같은 일이 생기면 여기에 떠요.</div></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 실시간 보기 -->
+<div id="mLive" class="modal hidden">
+  <div class="sheet">
+    <div class="top">
+      <h2 id="liveTitle"></h2>
+      <span class="muted" id="liveSub">실시간 보기 · 1초마다 갱신</span>
+      <span class="spacer"></span>
+      <button id="btnLiveClose" class="primary">닫기</button>
+    </div>
+    <img id="liveImg" class="live-img" alt="">
+    <div class="muted" style="margin-top:8px;font-size:13px">학생 태블릿에는 「👀 선생님이 화면을 보고 있어요」가 표시돼요. 닫으면 바로 평소(10초 사진)로 돌아가요.</div>
+  </div>
+</div>
+
+<!-- 관리 -->
+<div id="mAdmin" class="modal hidden">
+  <div class="sheet">
+    <div class="top noprint">
+      <h2>관리</h2>
+      <span class="spacer"></span>
+      <button id="btnAdminClose" class="primary">닫기</button>
+    </div>
+    <div class="admin-tabs noprint">
+      <button data-at="roster" class="on">반 명단</button>
+      <button data-at="teachers">선생님 관리</button>
+      <button data-at="pin">비밀번호</button>
+      <button data-at="devices">등록된 태블릿</button>
+      <button data-at="guide">설치 안내</button>
+    </div>
+
+    <div data-ap="roster">
+      <div class="form-row">
+        <select id="rosterCls"></select>
+        <span class="muted">한 줄에 한 명씩 「번호 이름」으로 붙여 넣으세요. 엑셀·나이스에서 두 칸을 복사해도 돼요.</span>
+      </div>
+      <textarea class="roster" id="rosterText" placeholder="1 김철수&#10;2 이영희&#10;3 박민수"></textarea>
+      <div class="form-row">
+        <button class="primary" id="btnRosterSave">이 반 명단 저장</button>
+        <span class="muted" id="rosterInfo"></span>
+      </div>
+    </div>
+
+    <div data-ap="teachers" class="hidden">
+      <p class="muted">여기에 추가한 구글 계정만 로그인할 수 있어요. 학교 계정(dge.go.kr)이 로그인되지 않으면 개인 gmail로 추가해 주세요.</p>
+      <div class="form-row">
+        <input id="tEmail" placeholder="이메일" style="min-width:260px">
+        <input id="tName" placeholder="표시 이름 (예: 영어 김OO)">
+        <label><input type="checkbox" id="tAdmin"> 관리자</label>
+        <button class="primary" id="btnTAdd">추가</button>
+      </div>
+      <div id="tList"></div>
+    </div>
+
+    <div data-ap="pin" class="hidden">
+      <p class="muted">학생 태블릿의 「선생님 메뉴」(다시 등록 등)를 열 때 쓰는 숫자 비밀번호예요. 정하기 전에는 기본값 1234예요.</p>
+      <div class="form-row">
+        <input id="pinNew" type="password" inputmode="numeric" maxlength="8" placeholder="숫자 4~8자리">
+        <button class="primary" id="btnPinSave">저장</button>
+        <span class="muted" id="pinInfo"></span>
+      </div>
+    </div>
+
+    <div data-ap="devices" class="hidden">
+      <div class="form-row"><select id="devCls"></select><span class="muted">반별로 등록된 태블릿과 마지막 확인 시각이에요.</span></div>
+      <div id="devList"></div>
+    </div>
+
+    <div data-ap="guide" class="hidden">
+      <div id="printArea" class="guide">
+        <h2>📱 「수업 관리」 앱 설치 안내</h2>
+        <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;margin-top:10px">
+          <div id="qr"></div>
+          <ol style="flex:1;min-width:280px">
+            <li>태블릿 카메라로 QR을 찍어 파일을 내려받아요.</li>
+            <li>내려받은 파일을 눌러 설치해요. <b>「출처를 알 수 없는 앱」</b>이 나오면 허용, <b>Play 프로텍트 경고</b>가 나오면 <b>「무시하고 설치」</b>를 눌러요.</li>
+            <li>앱을 열고 <b>반 · 번호 · 이름</b>을 입력해 등록해요.</li>
+            <li>화면에 나오는 순서대로 ②~⑥을 켜요. 모두 ✅가 되면 끝!</li>
+            <li>수업이 시작되면 <b>「화면 공유」</b> 창이 떠요 → <b>전체 화면</b> → 시작</li>
+          </ol>
+        </div>
+        <p class="muted" style="margin-top:12px">이 앱은 선생님이 「수업 시작」을 누른 수업 시간에만 동작해요. 쉬는 시간과 방과 후에는 화면이나 사용 기록을 보내지 않아요.</p>
+        <p class="muted" id="apkUrlText" style="word-break:break-all;font-size:13px"></p>
+      </div>
+      <div class="form-row noprint"><button id="btnPrint">🖨 인쇄하기</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getDatabase, ref, onValue, onChildAdded, get, set, update, remove, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+/* ★ 선생님 Firebase 프로젝트 값 */
+const FIREBASE_CONFIG = {
+  apiKey: "__FIREBASE_API_KEY__",
+  authDomain: "__FIREBASE_AUTH_DOMAIN__",
+  databaseURL: "__FIREBASE_DATABASE_URL__",
+  projectId: "__FIREBASE_PROJECT_ID__",
+  appId: "__FIREBASE_APP_ID__"
+};
+const ADMIN_EMAIL = "__ADMIN_EMAIL__";   // 처음 관리자 (보안 규칙과 같아야 함)
+
+const GRADE = 6, CLASSES = [1, 2, 3, 4, 5], SESSION_MIN = 50, MAX_NUM = 30;
+const APK_URL = "https://github.com/phk6601-ship-it/table-check/releases/download/app/class-guard.apk";
+
+const $ = s => document.querySelector(s);
+const show = id => { for (const v of ["vLogin", "vDenied", "vApp"]) $("#" + v).classList.toggle("hidden", v !== id); };
+const ekey = e => String(e || "").toLowerCase().replace(/\./g, ",");
+const norm = s => String(s || "").replace(/\s+/g, "");
+async function sha256(s) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function toast(msg, ms = 2600) {
+  const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), ms);
+}
+const fmtTime = ts => new Date(ts).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+function ago(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return s + "초 전";
+  if (s < 3600) return Math.round(s / 60) + "분 전";
+  if (s < 86400) return Math.round(s / 3600) + "시간 전";
+  return Math.round(s / 86400) + "일 전";
+}
+
+const configured = !FIREBASE_CONFIG.apiKey.startsWith("__");
+if (!configured) { $("#cfgWarn").classList.remove("hidden"); $("#btnLogin").disabled = true; show("vLogin"); throw new Error("Firebase 설정 전"); }
+
+const app = initializeApp(FIREBASE_CONFIG);
+const auth = getAuth(app);
+const db = getDatabase(app);
+
+let me = null;               // { email, name, admin }
+let offset = 0;
+const now = () => Date.now() + offset;
+onValue(ref(db, ".info/serverTimeOffset"), s => { offset = s.val() || 0; });
+
+const sessions = {};          // 반별 수업 정보
+let rosters = {};             // rosters[c][n] = 이름
+let cur = null;               // 지금 보고 있는 반
+let statuses = {}, thumbs = {}, liveNum = null;
+let unsubs = [];              // 반 화면 구독 해제용
+let liveUnsub = null;
+const selected = new Set();
+const prevLevel = {};
+let evInitDone = false;
+
+/* ───────── 로그인 ───────── */
+$("#btnLogin").onclick = async () => {
+  $("#loginErr").textContent = "";
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (e) { $("#loginErr").textContent = "로그인 실패: " + (e.code || e.message); }
+};
+$("#btnLogout").onclick = () => signOut(auth);
+$("#btnLogout2").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, async u => {
+  if (!u || u.isAnonymous) { me = null; show("vLogin"); return; }
+  const email = (u.email || "").toLowerCase();
+  let tInfo = null, isAdmin = email === ADMIN_EMAIL.toLowerCase();
+  try {
+    tInfo = (await get(ref(db, `config/teachers/${ekey(email)}`))).val();
+    if (!isAdmin) isAdmin = (await get(ref(db, `config/admins/${ekey(email)}`))).val() === true;
+  } catch (e) {
+    $("#deniedEmail").textContent = email; show("vDenied"); return;
+  }
+  if (!tInfo && !isAdmin) { $("#deniedEmail").textContent = email; show("vDenied"); return; }
+  me = { email, name: (tInfo && tInfo.name) || u.displayName || email, admin: isAdmin };
+  $("#meName").textContent = me.name + (me.admin ? " (관리자)" : "");
+  $("#btnAdmin").classList.toggle("hidden", !me.admin);
+  show("vApp");
+  startWatching();
+});
+
+/* ───────── 전체 구독 ───────── */
+let watching = false;
+function startWatching() {
+  if (watching) return; watching = true;
+  for (const c of CLASSES) {
+    onValue(ref(db, `classes/${c}/session`), s => {
+      sessions[c] = s.val();
+      renderTabs();
+      if (String(c) === String(cur)) renderClass();
+    });
+  }
+  onValue(ref(db, "rosters"), s => { rosters = s.val() || {}; if (cur) renderClass(); });
+  const saved = localStorage.getItem("cg_cls");
+  selectClass(CLASSES.includes(Number(saved)) ? Number(saved) : CLASSES[0]);
+}
+
+function isActive(s) { return s && s.active && s.endsAt > now(); }
+function isMine(s) { return isActive(s) && s.teacher === me.email; }
+
+function renderTabs() {
+  const box = $("#tabs"); box.innerHTML = "";
+  for (const c of CLASSES) {
+    const s = sessions[c];
+    const b = document.createElement("button");
+    b.className = "tab" + (String(c) === String(cur) ? " on" : "");
+    b.textContent = `${GRADE}-${c}`;
+    if (isActive(s)) {
+      const sm = document.createElement("small");
+      sm.textContent = isMine(s) ? "🟢 내 수업" : "🟢 " + (s.teacherName || "수업 중");
+      b.appendChild(sm);
+    }
+    b.onclick = () => selectClass(c);
+    box.appendChild(b);
+  }
+}
+
+function selectClass(c) {
+  cur = c;
+  localStorage.setItem("cg_cls", c);
+  for (const u of unsubs) u();
+  unsubs = []; statuses = {}; thumbs = {}; selected.clear();
+  for (const k in prevLevel) delete prevLevel[k];
+  closeLive(false);
+  $("#grid").innerHTML = ""; cards.clear();
+  $("#events").innerHTML = '<div class="muted" style="font-size:13px">수업 중 차단·끊김 같은 일이 생기면 여기에 떠요.</div>';
+  evInitDone = false;
+  unsubs.push(onValue(ref(db, `classes/${c}/status`), s => { statuses = s.val() || {}; renderClass(); }));
+  renderTabs();
+  renderClass();
+}
+
+/* 내 수업일 때만 사진·알림을 받는다 (데이터 절약) */
+let liveSubsFor = null;
+function ensureLiveSubs(on) {
+  const key = on ? `${cur}:${sessions[cur].startedAt}` : null;
+  if (key === liveSubsFor) return;
+  if (liveSubsFor && ensureLiveSubs.unsub) { ensureLiveSubs.unsub.forEach(u => u()); }
+  ensureLiveSubs.unsub = [];
+  liveSubsFor = key;
+  if (!on) return;
+  const c = cur, started = sessions[c].startedAt;
+  ensureLiveSubs.unsub.push(onValue(ref(db, `classes/${c}/thumbs`), s => { thumbs = s.val() || {}; renderGrid(); }));
+  evInitDone = false;
+  $("#events").innerHTML = "";
+  ensureLiveSubs.unsub.push(onChildAdded(query(ref(db, `classes/${c}/events`), limitToLast(150)), s => {
+    const e = s.val(); if (!e || (e.ts && e.ts < started)) return;
+    addEvent(`${e.num}번 ${e.name}`, e.msg, e.ts || now(), evInitDone);
+  }));
+  setTimeout(() => { evInitDone = true; }, 1500);
+}
+
+/* ───────── 반 화면 ───────── */
+function renderClass() {
+  if (!cur || !me) return;
+  const s = sessions[cur];
+  const mine = isMine(s), act = isActive(s);
+  $("#secIdle").classList.toggle("hidden", act);
+  $("#secOther").classList.toggle("hidden", !act || mine);
+  $("#secLive").classList.toggle("hidden", !mine);
+  ensureLiveSubs(mine);
+  if (!act) renderIdle();
+  else if (!mine) {
+    $("#otherTitle").textContent = `${GRADE}학년 ${cur}반 · ${s.teacherName || "다른 선생님"} 수업 중`;
+    $("#otherSub").textContent = `${fmtTime(s.startedAt)} 시작 · ${Math.max(0, Math.ceil((s.endsAt - now()) / 60000))}분 남음. 이어받으면 그 선생님의 수업은 끝나요.`;
+  } else {
+    renderControls(s);
+    renderGrid();
+  }
+}
+
+function rosterOf(c) { return rosters[c] || {}; }
+function numsOf(c) {
+  const set = new Set(Object.keys(rosterOf(c)));
+  for (const n of Object.keys(statuses)) set.add(n);
+  return [...set].map(Number).filter(n => n >= 1 && n <= MAX_NUM).sort((a, b) => a - b).map(String);
+}
+
+function renderIdle() {
+  $("#idleTitle").textContent = `${GRADE}학년 ${cur}반`;
+  const tb = $("#idleRoster"); tb.innerHTML = "";
+  const nums = numsOf(cur);
+  if (!nums.length) {
+    tb.innerHTML = `<tr><td colspan="4" class="muted">아직 명단이 없어요. ${me.admin ? "⚙️ 관리 → 반 명단에서 등록해 주세요." : "관리 선생님께 명단 등록을 부탁해 주세요."}</td></tr>`;
+    return;
+  }
+  let installed = 0;
+  for (const n of nums) {
+    const st = statuses[n];
+    const tr = document.createElement("tr");
+    const name = rosterOf(cur)[n] || (st && st.name) || "";
+    if (st) installed++;
+    for (const v of [n, name, st ? `✅ 등록됨 ${st.model ? "(" + st.model + ")" : ""}` : "— 미등록", st && st.seen ? ago(now() - st.seen) : "-"]) {
+      const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+    }
+    tb.appendChild(tr);
+  }
+  $("#idleTitle").textContent = `${GRADE}학년 ${cur}반 · 태블릿 ${installed}/${nums.length}대 등록`;
+}
+
+function renderControls(s) {
+  const left = Math.max(0, s.endsAt - now());
+  $("#timer").textContent = `⏱ ${String(Math.floor(left / 60000)).padStart(2, "0")}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")} 남음`;
+  const tg = (id, on, onText, offText) => { const b = $(id); b.classList.toggle("on", !!on); b.textContent = on ? onText : offText; };
+  tg("#tgLock", s.lock, "🔒 잠금 중 (누르면 풀기)", "🔒 전체 잠금");
+  tg("#tgYt", s.blockYt, "🚫 유튜브 차단 중", "▶ 유튜브 허용 중");
+  tg("#tgAi", s.blockAi, "🤖 AI 차단 중", "🤖 AI 허용 중");
+  tg("#tgFocus", s.focus, "🎯 집중 모드 켜짐", "🎯 집중 모드");
+  $("#btnLinkSel").textContent = selected.size ? `선택 ${selected.size}명에게` : "선택 학생에게";
+}
+
+/* 학생 칸 */
+const cards = new Map();
+function levelOf(st, s) {
+  // 반환: [등급, 설명, 배지들]
+  const started = s.startedAt, t = now();
+  if (!st) return ["none", "미등록 태블릿", []];
+  if (st.state !== "active" || !st.ts || st.ts < started) {
+    if (t - started < 45000) return ["wait", "연결 중…", []];
+    return ["bad", "연결 안 됨 (앱 꺼짐?)", []];
+  }
+  const age = t - st.ts;
+  if (age > 45000) return ["bad", `끊김 · ${ago(age)} (앱 종료·삭제·와이파이?)`, []];
+  const badges = [];
+  const p = st.perm || {};
+  if (p.usage === false || p.overlay === false) badges.push(["r", "권한 꺼짐"]);
+  if (p.vpn === false) badges.push(["o", "AI사이트 차단 꺼짐"]);
+  if (p.capture === false) badges.push(["o", "화면 공유 안 함"]);
+  if (st.locked) badges.push(["", "잠김"]);
+  const lvl = badges.some(b => b[0] === "r") ? "warn" : badges.some(b => b[0] === "o") ? "warn" : "ok";
+  return [lvl, st.app ? "📱 " + st.app : "", badges];
+}
+
+function renderGrid() {
+  const s = sessions[cur]; if (!isMine(s)) return;
+  const grid = $("#grid");
+  const nums = numsOf(cur);
+  let ok = 0, warn = 0, bad = 0, none = 0;
+  const seen = new Set();
+  for (const n of nums) {
+    seen.add(n);
+    let el = cards.get(n);
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "card";
+      el.innerHTML = '<input type="checkbox" class="pick" title="링크 보낼 학생 선택"><div class="shot"><span>사진 없음</span></div><div class="info"><div class="row1"><span class="dot"></span><span class="num"></span><span class="name"></span></div><div class="app"></div><div class="badges"></div></div>';
+      el.querySelector(".pick").onclick = ev => {
+        ev.stopPropagation();
+        if (ev.target.checked) selected.add(n); else selected.delete(n);
+        el.classList.toggle("sel", ev.target.checked);
+        renderControls(sessions[cur]);
+      };
+      el.onclick = () => openLive(n);
+      cards.set(n, el);
+    }
+    if (el.parentNode !== grid || grid.children[nums.indexOf(n)] !== el) grid.appendChild(el);
+    const st = statuses[n];
+    const name = rosterOf(cur)[n] || (st && st.name) || "";
+    const [lvl, desc, badges] = levelOf(st, s);
+    el.classList.remove("ok", "warn", "bad");
+    if (lvl === "ok" || lvl === "warn" || lvl === "bad") el.classList.add(lvl);
+    if (lvl === "ok") ok++; else if (lvl === "warn") warn++; else if (lvl === "bad") bad++; else if (lvl === "none") none++;
+    el.querySelector(".num").textContent = n;
+    el.querySelector(".name").textContent = name;
+    el.querySelector(".app").textContent = desc;
+    const bx = el.querySelector(".badges"); bx.innerHTML = "";
+    for (const [k, t] of badges) { const b = document.createElement("span"); b.className = "badge " + k; b.textContent = t; bx.appendChild(b); }
+    const th = thumbs[n];
+    const shot = el.querySelector(".shot");
+    if (th && th.img && th.ts >= s.startedAt) {
+      let img = shot.querySelector("img");
+      if (!img) { shot.innerHTML = ""; img = document.createElement("img"); shot.appendChild(img); }
+      const k = th.img.length + ":" + th.img.slice(-20);
+      if (img.dataset.k !== k) { img.src = "data:image/jpeg;base64," + th.img; img.dataset.k = k; }
+    }
+    // 끊김·권한 변화 알림
+    const prev = prevLevel[n];
+    if (prev && prev !== lvl && evInitDone) {
+      if (lvl === "bad" && prev !== "wait") addEvent(`${n}번 ${name}`, "🔴 " + desc, now(), true);
+      if (lvl === "warn" && prev === "ok") addEvent(`${n}번 ${name}`, "🟠 " + badges.map(b => b[1]).join(", "), now(), true);
+    }
+    if (lvl !== "wait" && lvl !== "none") prevLevel[n] = lvl;
+  }
+  for (const [n, el] of cards) if (!seen.has(n)) { el.remove(); cards.delete(n); }
+  $("#summary").innerHTML = `<span>전체 <b>${nums.length}</b>명</span><span>🟢 정상 <b>${ok}</b></span><span>🟠 확인 필요 <b>${warn}</b></span><span>🔴 끊김 <b>${bad}</b></span>${none ? `<span>⚪ 미등록 <b>${none}</b></span>` : ""}`;
+  if (liveNum && statuses[liveNum]) $("#liveSub").textContent = "실시간 보기 · " + (levelOf(statuses[liveNum], s)[1] || "");
+}
+
+/* 알림 목록 */
+let actx = null;
+function beep() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = "sine"; o.frequency.value = 880; g.gain.value = 0.12;
+    o.connect(g); g.connect(actx.destination); o.start();
+    setTimeout(() => { o.frequency.value = 660; }, 140);
+    setTimeout(() => o.stop(), 300);
+  } catch {}
+}
+function addEvent(who, msg, ts, live) {
+  const box = $("#events");
+  const d = document.createElement("div");
+  const hot = /^[🚫⚠️🔴🤖🟠]/u.test(msg);
+  d.className = "ev" + (hot ? " hot" : "");
+  const t = document.createElement("time"); t.textContent = fmtTime(ts);
+  const b = document.createElement("b"); b.textContent = who + " ";
+  d.append(t, b, document.createTextNode(msg));
+  box.prepend(d);
+  while (box.children.length > 200) box.lastChild.remove();
+  if (live && hot) beep();
+}
+
+/* ───────── 수업 시작·종료·조작 ───────── */
+const sref = () => ref(db, `classes/${cur}/session`);
+async function startSession() {
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch {}
+  const t = now();
+  await remove(ref(db, `classes/${cur}/events`)).catch(() => {});
+  await remove(ref(db, `classes/${cur}/thumbs`)).catch(() => {});
+  await remove(ref(db, `classes/${cur}/live`)).catch(() => {});
+  await set(sref(), {
+    active: true, teacher: me.email, teacherName: me.name,
+    startedAt: t, endsAt: t + SESSION_MIN * 60000,
+    lock: false, lockMsg: "", blockYt: true, blockAi: true, focus: false, captureReq: 0
+  });
+  toast("수업을 시작했어요. 태블릿이 연결되기까지 최대 30초쯤 걸려요.");
+}
+$("#btnStart").onclick = () => startSession().catch(e => toast("시작 실패: " + e.message));
+$("#btnTakeover").onclick = () => {
+  const s = sessions[cur];
+  if (!confirm(`${s.teacherName || "다른 선생님"}의 수업을 끝내고 이어받을까요?`)) return;
+  startSession().catch(e => toast("실패: " + e.message));
+};
+async function endSession(c, auto) {
+  await update(ref(db, `classes/${c}/session`), { active: false, lock: false, liveNum: null, focus: false, endedAt: now() });
+  await remove(ref(db, `classes/${c}/thumbs`)).catch(() => {});
+  await remove(ref(db, `classes/${c}/live`)).catch(() => {});
+  toast(auto ? "수업 시간이 끝나 자동으로 종료했어요." : "수업을 종료했어요. 차단·잠금이 모두 풀렸어요.");
+}
+$("#btnEnd").onclick = () => { if (confirm("수업을 종료할까요? 차단·잠금이 모두 풀리고 화면 사진은 지워져요.")) endSession(cur, false); };
+$("#btnExtend").onclick = () => update(sref(), { endsAt: (sessions[cur].endsAt || now()) + 10 * 60000 });
+$("#tgLock").onclick = () => {
+  const s = sessions[cur];
+  if (!s.lock) {
+    const msg = prompt("잠금 화면에 보여 줄 말 (비우면 '앞을 봐 주세요')", "") ;
+    if (msg === null) return;
+    update(sref(), { lock: true, lockMsg: msg.trim() });
+  } else update(sref(), { lock: false });
+};
+$("#tgYt").onclick = () => update(sref(), { blockYt: !sessions[cur].blockYt });
+$("#tgAi").onclick = () => update(sref(), { blockAi: !sessions[cur].blockAi });
+$("#tgFocus").onclick = () => {
+  const s = sessions[cur];
+  if (!s.focus && !s.link) { toast("먼저 링크를 보내 주세요. 집중 모드는 보낸 링크 화면으로 되돌려요."); return; }
+  update(sref(), { focus: !s.focus });
+};
+function cleanUrl(u) {
+  u = String(u || "").trim();
+  if (!u) return "";
+  if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+  try { return new URL(u).href; } catch { return ""; }
+}
+async function sendLink(to) {
+  const url = cleanUrl($("#linkUrl").value);
+  if (!url) { toast("주소를 확인해 주세요."); return; }
+  if (to !== "all" && !selected.size) { toast("학생 칸 왼쪽 위 네모를 눌러 먼저 골라 주세요."); return; }
+  await update(sref(), { link: { url, ts: now(), to: to === "all" ? "all" : [...selected].join(",") } });
+  toast(to === "all" ? "전체 태블릿에서 열어요 (2초 안에)." : `${selected.size}명 태블릿에서 열어요.`);
+}
+$("#btnLinkAll").onclick = () => sendLink("all");
+$("#btnLinkSel").onclick = () => sendLink("sel");
+$("#linkUrl").addEventListener("keydown", e => { if (e.key === "Enter") sendLink("all"); });
+$("#btnCapReq").onclick = () => { update(sref(), { captureReq: now() }); toast("화면 공유가 꺼진 태블릿에 다시 요청했어요."); };
+
+/* 자동 종료·타이머 */
+setInterval(() => {
+  if (!me) return;
+  for (const c of CLASSES) {
+    const s = sessions[c];
+    if (s && s.active && s.teacher === me.email && s.endsAt <= now()) endSession(c, true).catch(() => {});
+  }
+  if (cur && isMine(sessions[cur])) { renderControls(sessions[cur]); renderGrid(); }
+  else if (cur && !$("#secIdle").classList.contains("hidden")) renderIdle();
+}, 1000);
+
+/* ───────── 실시간 보기 ───────── */
+function openLive(n) {
+  const s = sessions[cur]; if (!isMine(s)) return;
+  liveNum = n;
+  const name = rosterOf(cur)[n] || (statuses[n] && statuses[n].name) || "";
+  $("#liveTitle").textContent = `${n}번 ${name}`;
+  const th = thumbs[n];
+  $("#liveImg").src = th && th.img ? "data:image/jpeg;base64," + th.img : "";
+  $("#mLive").classList.remove("hidden");
+  update(sref(), { liveNum: String(n) });
+  if (liveUnsub) liveUnsub();
+  liveUnsub = onValue(ref(db, `classes/${cur}/live/${n}`), snap => {
+    const v = snap.val();
+    if (v && v.img && v.ts >= s.startedAt) $("#liveImg").src = "data:image/jpeg;base64," + v.img;
+  });
+}
+function closeLive(write = true) {
+  if (liveUnsub) { liveUnsub(); liveUnsub = null; }
+  if (liveNum && write && cur && isMine(sessions[cur])) update(sref(), { liveNum: null });
+  liveNum = null;
+  $("#mLive").classList.add("hidden");
+}
+$("#btnLiveClose").onclick = () => closeLive(true);
+$("#mLive").onclick = e => { if (e.target.id === "mLive") closeLive(true); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeLive(true); $("#mAdmin").classList.add("hidden"); } });
+
+/* ───────── 관리 ───────── */
+$("#btnAdmin").onclick = () => { $("#mAdmin").classList.remove("hidden"); openAdminTab("roster"); };
+$("#btnAdminClose").onclick = () => $("#mAdmin").classList.add("hidden");
+document.querySelectorAll("[data-at]").forEach(b => b.onclick = () => openAdminTab(b.dataset.at));
+function openAdminTab(t) {
+  document.querySelectorAll("[data-at]").forEach(b => b.classList.toggle("on", b.dataset.at === t));
+  document.querySelectorAll("[data-ap]").forEach(p => p.classList.toggle("hidden", p.dataset.ap !== t));
+  if (t === "roster") loadRosterText();
+  if (t === "teachers") watchTeachers();
+  if (t === "devices") loadDevices();
+  if (t === "guide") drawQr();
+}
+for (const id of ["#rosterCls", "#devCls"]) {
+  $(id).innerHTML = CLASSES.map(c => `<option value="${c}">${GRADE}학년 ${c}반</option>`).join("");
+}
+$("#rosterCls").onchange = loadRosterText;
+function loadRosterText() {
+  const c = $("#rosterCls").value, r = rosterOf(c);
+  $("#rosterText").value = Object.keys(r).map(Number).sort((a, b) => a - b).map(n => `${n} ${r[n]}`).join("\n");
+  $("#rosterInfo").textContent = Object.keys(r).length ? `현재 ${Object.keys(r).length}명` : "아직 명단 없음";
+}
+$("#btnRosterSave").onclick = async () => {
+  const c = $("#rosterCls").value;
+  const names = {}, hashes = {}, bad = [];
+  for (const line of $("#rosterText").value.split(/\r?\n/)) {
+    const L = line.trim(); if (!L) continue;
+    const m = /^(\d{1,2})\s*[.)\-:,번]?\s*([^\d\s].*)$/.exec(L);
+    if (!m) { bad.push(L); continue; }
+    const n = String(Number(m[1])), nm = norm(m[2]);
+    if (Number(n) < 1 || Number(n) > MAX_NUM || !nm) { bad.push(L); continue; }
+    names[n] = nm;
+    hashes[n] = await sha256(`${c}|${n}|${nm}`);
+  }
+  if (bad.length) { toast("이 줄을 읽지 못했어요: " + bad.slice(0, 3).join(" / "), 5000); return; }
+  if (!Object.keys(names).length) { toast("명단이 비어 있어요."); return; }
+  if (!confirm(`${GRADE}학년 ${c}반 명단 ${Object.keys(names).length}명을 저장할까요? (기존 명단은 바뀌어요)`)) return;
+  await set(ref(db, `rosters/${c}`), names);
+  await set(ref(db, `rosterHash/${c}`), hashes);
+  toast("저장했어요."); loadRosterText();
+};
+
+let tUnsub = null;
+function watchTeachers() {
+  if (tUnsub) return;
+  tUnsub = onValue(ref(db, "config"), s => {
+    const cfg = s.val() || {}, ts = cfg.teachers || {}, ad = cfg.admins || {};
+    const box = $("#tList"); box.innerHTML = "";
+    const head = document.createElement("div"); head.className = "list-item";
+    head.innerHTML = `<span class="grow"><b></b> <span class="muted"></span></span><span class="muted">처음 관리자</span>`;
+    head.querySelector("b").textContent = ADMIN_EMAIL; box.appendChild(head);
+    for (const k of Object.keys(ts)) {
+      const t = ts[k]; const row = document.createElement("div"); row.className = "list-item";
+      const sp = document.createElement("span"); sp.className = "grow";
+      const b = document.createElement("b"); b.textContent = t.name || ""; const m = document.createElement("span"); m.className = "muted"; m.textContent = "  " + (t.email || k.replace(/,/g, "."));
+      sp.append(b, m); row.appendChild(sp);
+      if (ad[k]) { const a = document.createElement("span"); a.className = "badge o"; a.textContent = "관리자"; row.appendChild(a); }
+      const del = document.createElement("button"); del.textContent = "삭제";
+      del.onclick = async () => { if (!confirm(`${t.name || t.email} 선생님을 삭제할까요?`)) return; await remove(ref(db, `config/teachers/${k}`)); await remove(ref(db, `config/admins/${k}`)); };
+      row.appendChild(del); box.appendChild(row);
+    }
+  });
+}
+$("#btnTAdd").onclick = async () => {
+  const email = $("#tEmail").value.trim().toLowerCase(), name = $("#tName").value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast("이메일을 확인해 주세요."); return; }
+  const k = ekey(email);
+  await set(ref(db, `config/teachers/${k}`), { email, name: name || email });
+  if ($("#tAdmin").checked) await set(ref(db, `config/admins/${k}`), true);
+  $("#tEmail").value = ""; $("#tName").value = ""; $("#tAdmin").checked = false;
+  toast("추가했어요. 같은 주소로 들어와 그 계정으로 로그인하면 돼요.");
+};
+
+$("#btnPinSave").onclick = async () => {
+  const p = $("#pinNew").value.trim();
+  if (!/^\d{4,8}$/.test(p)) { toast("숫자 4~8자리로 정해 주세요."); return; }
+  await set(ref(db, "config/pinHash"), await sha256("pin|" + p));
+  $("#pinNew").value = ""; $("#pinInfo").textContent = "저장했어요. 학생 태블릿 선생님 메뉴에서 이 비밀번호를 쓰세요.";
+};
+
+$("#devCls").onchange = loadDevices;
+async function loadDevices() {
+  const c = $("#devCls").value;
+  const st = (await get(ref(db, `classes/${c}/status`))).val() || {};
+  const box = $("#devList"); box.innerHTML = "";
+  const nums = Object.keys(st).map(Number).sort((a, b) => a - b).map(String);
+  if (!nums.length) { box.innerHTML = '<div class="muted">아직 등록된 태블릿이 없어요.</div>'; return; }
+  for (const n of nums) {
+    const s = st[n]; const row = document.createElement("div"); row.className = "list-item";
+    const sp = document.createElement("span"); sp.className = "grow";
+    sp.textContent = `${n}번 ${s.name || ""} · ${s.model || ""} · 앱 ${s.ver || "?"} · 마지막 확인 ${s.seen ? ago(now() - s.seen) : "-"}`;
+    const del = document.createElement("button"); del.textContent = "등록 해제";
+    del.onclick = async () => {
+      if (!confirm(`${n}번 ${s.name || ""} 태블릿 등록을 해제할까요? (태블릿에서 다시 등록해야 해요)`)) return;
+      if (s.uid) await remove(ref(db, `devices/${s.uid}`)).catch(() => {});
+      await remove(ref(db, `classes/${c}/status/${n}`));
+      loadDevices();
+    };
+    row.append(sp, del); box.appendChild(row);
+  }
+}
+
+let qrDrawn = false;
+function drawQr() {
+  $("#apkUrlText").textContent = "내려받기 주소: " + APK_URL;
+  if (qrDrawn || typeof QRCode === "undefined") return;
+  new QRCode($("#qr"), { text: APK_URL, width: 220, height: 220 });
+  qrDrawn = true;
+}
+$("#btnPrint").onclick = () => window.print();
+</script>
+</body>
+</html>

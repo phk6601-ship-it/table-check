@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">태블릿 점검</string>
+    <string name="app_name">수업 관리</string>
     <color name="icon_bg">#2563EB</color>
 </resources>

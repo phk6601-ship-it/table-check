@@ -3,6 +3,7 @@ package kr.gangbuk.tabletcheck;
 import android.content.Context;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -12,34 +13,45 @@ import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** 화면 전체를 덮는 안내 화면(잠금 / 차단). 시험용이라 정해진 초가 지나면 자동으로 사라진다. */
+/**
+ * 다른 앱 위에 띄우는 화면.
+ * MAIN: 잠금(계속 유지) / 차단 안내(몇 초 뒤 사라짐)
+ * CHIP: 화면 위쪽 작은 표시 ("선생님이 화면을 보고 있어요"), 터치를 막지 않음
+ */
 final class Overlay {
-    private static View view;
-    private static WindowManager wm;
-    private static Runnable tick;
+    static final Overlay MAIN = new Overlay();
+    static final Overlay CHIP = new Overlay();
+
     private static final Handler H = new Handler(Looper.getMainLooper());
+    private View view;
+    private WindowManager wm;
+    private Runnable tick;
+    private String key = "";
 
     private Overlay() {}
 
-    static boolean show(Context ctx, int type, String icon, String title, final String sub, int seconds) {
-        hide();
-        wm = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
+    String key() { return view == null ? "" : key; }
 
-        LinearLayout box = new LinearLayout(ctx);
+    /** seconds <= 0 이면 hide() 할 때까지 계속 보인다. */
+    boolean show(Context ctx, String key, String icon, String title, final String sub, int seconds) {
+        if (view != null && key.equals(this.key)) return true;
+        hide();
+        Context app = ctx.getApplicationContext();
+        wm = (WindowManager) app.getSystemService(Context.WINDOW_SERVICE);
+
+        LinearLayout box = new LinearLayout(app);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
         box.setBackgroundColor(0xF2111827);
-        box.setClickable(true); // 아래 화면 터치 막기
-
-        box.addView(tv(ctx, icon, 72, 0xFFFFFFFF, false));
-        box.addView(tv(ctx, title, 30, 0xFFFFFFFF, true));
-        final TextView s = tv(ctx, sub, 18, 0xFFCBD5E1, false);
+        box.setClickable(true);   // 아래 화면 터치 막기
+        box.addView(tv(app, icon, 72, 0xFFFFFFFF, false));
+        box.addView(tv(app, title, 30, 0xFFFFFFFF, true));
+        final TextView s = tv(app, sub, 18, 0xFFCBD5E1, false);
         box.addView(s);
 
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                type,
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                         | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
@@ -47,31 +59,65 @@ final class Overlay {
         try {
             wm.addView(box, lp);
             view = box;
+            this.key = key;
         } catch (Exception e) {
             view = null;
             return false;
         }
-
-        final int[] left = {seconds};
-        tick = new Runnable() {
-            @Override public void run() {
-                if (view == null) return;
-                if (left[0] <= 0) { hide(); return; }
-                s.setText(sub + "\n\n(" + left[0] + "초 뒤 자동 해제 · 시험용)");
-                left[0]--;
-                H.postDelayed(this, 1000);
-            }
-        };
-        H.post(tick);
+        if (seconds > 0) {
+            final int[] left = {seconds};
+            tick = new Runnable() {
+                @Override public void run() {
+                    if (view == null) return;
+                    if (left[0] <= 0) { hide(); return; }
+                    left[0]--;
+                    H.postDelayed(this, 1000);
+                }
+            };
+            H.post(tick);
+        }
         return true;
     }
 
-    static void hide() {
+    boolean chip(Context ctx, String text) {
+        String k = "chip:" + text;
+        if (view != null && k.equals(key)) return true;
+        hide();
+        Context app = ctx.getApplicationContext();
+        wm = (WindowManager) app.getSystemService(Context.WINDOW_SERVICE);
+        TextView t = tv(app, text, 15, 0xFFFFFFFF, true);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0xE6DC2626);
+        g.setCornerRadius(60);
+        t.setBackground(g);
+        t.setPadding(36, 14, 36, 14);
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        lp.y = 70;
+        try {
+            wm.addView(t, lp);
+            view = t;
+            key = k;
+            return true;
+        } catch (Exception e) {
+            view = null;
+            return false;
+        }
+    }
+
+    void hide() {
         if (tick != null) { H.removeCallbacks(tick); tick = null; }
         if (view != null && wm != null) {
             try { wm.removeView(view); } catch (Exception ignored) {}
         }
         view = null;
+        key = "";
     }
 
     private static TextView tv(Context c, String text, int sp, int color, boolean bold) {

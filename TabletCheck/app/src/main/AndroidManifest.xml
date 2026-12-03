@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-      시험용 2탄: 구글 Play 프로텍트 '강화된 사기 방지'(EFP) 차단 대상 권한
+      구글 Play 프로텍트 '강화된 사기 방지'(EFP) 차단 대상 권한
       (접근성, 알림 접근, SMS)은 쓰지 않는다.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -13,6 +13,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 앱 이름(라벨)을 기록에 보여 주기 위해 필요 -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
@@ -52,7 +53,17 @@
             </intent-filter>
         </service>
 
-        <!-- 10초마다 작은 화면 사진 -->
+        <!-- 태블릿을 켜거나 업데이트하면 자동 시작 -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 수업 중 화면 사진 (10초마다 작은 사진, 선생님이 열면 1초마다) -->
         <service
             android:name=".CaptureService"
             android:exported="false"

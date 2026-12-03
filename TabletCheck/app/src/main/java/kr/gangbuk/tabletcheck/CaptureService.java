@@ -19,27 +19,29 @@ import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.Base64;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
 
+import org.json.JSONObject;
+
 import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 
 /**
- * 10초마다 작은 화면 사진(긴 변 480px JPEG)을 만든다.
- * 시험용이라 사진은 이 태블릿 안(앱 전용 폴더)에만 저장하고 밖으로 보내지 않는다.
+ * 수업 중 화면 사진.
+ * - 평소: 10초마다 작은 사진(긴 변 480px)을 선생님께
+ * - 선생님이 이 학생 화면을 열면(live): 1초마다 선명한 사진(긴 변 1080px)
+ * 수업이 끝나면 GuardService가 멈춘다.
  */
 public class CaptureService extends Service {
 
     static volatile boolean running;
-    static volatile long lastTs;
-    static volatile int lastBytes;
-    static volatile int count;
+    static volatile boolean live;
 
-    static final int INTERVAL_MS = 10_000;
-    static final int LONG_SIDE = 480;
+    static final int THUMB_MS = 10_000, LIVE_MS = 1_000;
+    static final int CAP_LONG = 1080, THUMB_LONG = 480;
 
     private MediaProjection mp;
     private VirtualDisplay vd;
@@ -48,48 +50,40 @@ public class CaptureService extends Service {
     private Handler bg;
     private final Handler main = new Handler(Looper.getMainLooper());
 
-    // 가장 최근 화면(복사본)
     private final Object lock = new Object();
     private byte[] frame;
-    private int frameRowStride, framePixelStride, cw, ch;
+    private int rowStride, pixelStride, cw, ch;
     private boolean hasFrame;
-    private long lastCopy;
-
-    static File photoFile(Context c) { return new File(c.getFilesDir(), "last.jpg"); }
+    private long lastCopy, lastThumb;
+    private int lastThumbHash;
 
     @Override
     @SuppressWarnings("deprecation")
     public int onStartCommand(Intent i, int flags, int startId) {
         if (i == null || running) return START_NOT_STICKY;
-
-        Notification n = Notif.make(this, "capture", "화면 사진",
-                "화면 사진 시험 중", "10초마다 작은 화면 사진을 만들어요 (태블릿 안에만 저장)",
-                android.R.drawable.ic_menu_camera);
+        Notification n = Notif.make(this, "capture", "화면 공유", "수업 화면 공유 중",
+                "수업이 끝나면 자동으로 멈춰요", android.R.drawable.ic_menu_camera);
         try {
-            if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(2, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
-            } else {
-                startForeground(2, n);
-            }
+            if (Build.VERSION.SDK_INT >= 29) startForeground(2, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+            else startForeground(2, n);
 
-            int code = i.getIntExtra("code", 0);
-            Intent data = i.getParcelableExtra("data");
             MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
-            mp = mpm.getMediaProjection(code, data);
-            if (mp == null) throw new IllegalStateException("허용 정보가 없어요");
+            Intent data = i.getParcelableExtra("data");
+            mp = mpm.getMediaProjection(i.getIntExtra("code", 0), data);
+            if (mp == null) throw new IllegalStateException("허용 정보 없음");
 
             ht = new HandlerThread("capture");
             ht.start();
             bg = new Handler(ht.getLooper());
-
-            // 안드로이드 14부터: 캡처 시작 전에 콜백 등록 필수
             mp.registerCallback(new MediaProjection.Callback() {
-                @Override public void onStop() { main.post(new Runnable() { public void run() { stopSelf(); } }); }
+                @Override public void onStop() {
+                    main.post(new Runnable() { public void run() { stopSelf(); } });
+                }
             }, main);
 
             DisplayMetrics dm = new DisplayMetrics();
             ((WindowManager) getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(dm);
-            float sc = (float) LONG_SIDE / Math.max(dm.widthPixels, dm.heightPixels);
+            float sc = Math.min(1f, (float) CAP_LONG / Math.max(dm.widthPixels, dm.heightPixels));
             cw = Math.max(2, Math.round(dm.widthPixels * sc)) & ~1;
             ch = Math.max(2, Math.round(dm.heightPixels * sc)) & ~1;
             int dpi = Math.max(80, Math.round(dm.densityDpi * sc));
@@ -98,28 +92,27 @@ public class CaptureService extends Service {
             reader.setOnImageAvailableListener(new ImageReader.OnImageAvailableListener() {
                 @Override public void onImageAvailable(ImageReader r) { grab(r); }
             }, bg);
-            vd = mp.createVirtualDisplay("tabletcheck-capture", cw, ch, dpi,
+            vd = mp.createVirtualDisplay("class-guard", cw, ch, dpi,
                     DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, bg);
-
             running = true;
-            count = 0;
-            Store.log(this, "📸 화면 사진 시험 시작 (10초마다, " + cw + "×" + ch + ")");
-            bg.postDelayed(snap, 2000);
+            lastThumb = 0;
+            lastThumbHash = 0;
+            Store.log(this, "📸 화면 공유 시작");
+            bg.postDelayed(snap, 1500);
         } catch (Exception e) {
-            Store.log(this, "❌ 화면 사진 시작 실패: " + e.getMessage());
+            Store.log(this, "❌ 화면 공유 시작 실패: " + e.getMessage());
             stopSelf();
         }
         return START_NOT_STICKY;
     }
 
-    /** 화면이 바뀔 때마다 들어오는 프레임 중 0.5초에 한 번만 복사해 둔다. */
     private void grab(ImageReader r) {
         Image img = null;
         try {
             img = r.acquireLatestImage();
             if (img == null) return;
             long t = SystemClock.uptimeMillis();
-            if (t - lastCopy < 500) return;
+            if (t - lastCopy < 400) return;
             lastCopy = t;
             Image.Plane p = img.getPlanes()[0];
             ByteBuffer buf = p.getBuffer();
@@ -127,8 +120,8 @@ public class CaptureService extends Service {
             synchronized (lock) {
                 if (frame == null || frame.length < len) frame = new byte[len];
                 buf.get(frame, 0, len);
-                frameRowStride = p.getRowStride();
-                framePixelStride = p.getPixelStride();
+                rowStride = p.getRowStride();
+                pixelStride = p.getPixelStride();
                 hasFrame = true;
             }
         } catch (Exception ignored) {
@@ -137,48 +130,75 @@ public class CaptureService extends Service {
         }
     }
 
+    private Bitmap currentBitmap() {
+        synchronized (lock) {
+            if (!hasFrame) return null;
+            int[] px = new int[cw * ch];
+            for (int y = 0; y < ch; y++) {
+                int row = y * rowStride;
+                for (int x = 0; x < cw; x++) {
+                    int o = row + x * pixelStride;
+                    if (o + 2 >= frame.length) break;
+                    px[y * cw + x] = 0xFF000000 | ((frame[o] & 0xFF) << 16) | ((frame[o + 1] & 0xFF) << 8) | (frame[o + 2] & 0xFF);
+                }
+            }
+            return Bitmap.createBitmap(px, cw, ch, Bitmap.Config.ARGB_8888);
+        }
+    }
+
+    private static byte[] jpeg(Bitmap b, int longSide, int quality) {
+        Bitmap s = b;
+        int l = Math.max(b.getWidth(), b.getHeight());
+        if (l > longSide) {
+            float sc = (float) longSide / l;
+            s = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * sc), Math.round(b.getHeight() * sc), true);
+        }
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        s.compress(Bitmap.CompressFormat.JPEG, quality, o);
+        return o.toByteArray();
+    }
+
     private final Runnable snap = new Runnable() {
         @Override public void run() {
+            long started = SystemClock.uptimeMillis();
             try {
-                Bitmap b = null;
-                synchronized (lock) {
-                    if (hasFrame) {
-                        int[] px = new int[cw * ch];
-                        for (int y = 0; y < ch; y++) {
-                            int row = y * frameRowStride;
-                            for (int x = 0; x < cw; x++) {
-                                int o = row + x * framePixelStride;
-                                if (o + 2 >= frame.length) break;
-                                px[y * cw + x] = 0xFF000000
-                                        | ((frame[o] & 0xFF) << 16)
-                                        | ((frame[o + 1] & 0xFF) << 8)
-                                        | (frame[o + 2] & 0xFF);
+                if (GuardService.activeNow() && Store.registered(CaptureService.this)) {
+                    Bitmap b = currentBitmap();
+                    if (b != null) {
+                        String base = "classes/" + Store.cls(CaptureService.this) + "/";
+                        String num = Store.num(CaptureService.this);
+                        long now = System.currentTimeMillis();
+                        if (live) {
+                            byte[] j = jpeg(b, CAP_LONG, 55);
+                            JSONObject o = new JSONObject()
+                                    .put("img", Base64.encodeToString(j, Base64.NO_WRAP))
+                                    .put("ts", Fb.serverTs());
+                            Fb.db(CaptureService.this, "PUT", base + "live/" + num, o.toString());
+                        }
+                        if (now - lastThumb >= THUMB_MS) {
+                            lastThumb = now;
+                            byte[] j = jpeg(b, THUMB_LONG, 50);
+                            int h = Arrays.hashCode(j);
+                            if (h != lastThumbHash) {
+                                lastThumbHash = h;
+                                JSONObject o = new JSONObject()
+                                        .put("img", Base64.encodeToString(j, Base64.NO_WRAP))
+                                        .put("ts", Fb.serverTs());
+                                Fb.db(CaptureService.this, "PUT", base + "thumbs/" + num, o.toString());
+                            } else {
+                                Fb.db(CaptureService.this, "PATCH", base + "thumbs/" + num,
+                                        new JSONObject().put("ts", Fb.serverTs()).toString());
                             }
                         }
-                        b = Bitmap.createBitmap(px, cw, ch, Bitmap.Config.ARGB_8888);
                     }
                 }
-                if (b != null) {
-                    ByteArrayOutputStream o = new ByteArrayOutputStream();
-                    b.compress(Bitmap.CompressFormat.JPEG, 50, o);
-                    byte[] jpg = o.toByteArray();
-                    File tmp = new File(getFilesDir(), "last.tmp");
-                    FileOutputStream f = new FileOutputStream(tmp);
-                    f.write(jpg);
-                    f.close();
-                    //noinspection ResultOfMethodCallIgnored
-                    tmp.renameTo(photoFile(CaptureService.this));
-                    lastBytes = jpg.length;
-                    lastTs = System.currentTimeMillis();
-                    count++;
-                    if (count == 1 || count % 6 == 0) {
-                        Store.log(CaptureService.this, "📸 사진 " + count + "장째 (" + (jpg.length / 1024) + "KB)");
-                    }
-                }
-            } catch (Exception e) {
-                Store.log(CaptureService.this, "❌ 사진 만들기 실패: " + e.getMessage());
+            } catch (Exception ignored) {
             }
-            if (running && bg != null) bg.postDelayed(this, INTERVAL_MS);
+            if (running && bg != null) {
+                long spent = SystemClock.uptimeMillis() - started;
+                long wait = live ? Math.max(200, LIVE_MS - spent) : 1000;
+                bg.postDelayed(this, wait);
+            }
         }
     };
 
@@ -186,13 +206,18 @@ public class CaptureService extends Service {
     public void onDestroy() {
         boolean was = running;
         running = false;
+        live = false;
         if (bg != null) bg.removeCallbacks(snap);
         try { if (vd != null) vd.release(); } catch (Exception ignored) {}
         try { if (reader != null) reader.close(); } catch (Exception ignored) {}
         try { if (mp != null) mp.stop(); } catch (Exception ignored) {}
         if (ht != null) ht.quitSafely();
         vd = null; reader = null; mp = null; bg = null;
-        if (was) Store.log(this, "⏹ 화면 사진 시험 멈춤");
+        if (was) {
+            Store.log(this, "⏹ 화면 공유 멈춤");
+            GuardService g = GuardService.instance;
+            if (g != null && GuardService.activeNow()) g.event("⚠️ 화면 공유가 꺼짐");
+        }
         super.onDestroy();
     }
 

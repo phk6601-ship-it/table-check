@@ -10,8 +10,8 @@ android {
         applicationId 'kr.gangbuk.tabletcheck'
         minSdk 26
         targetSdk 34
-        versionCode 5
-        versionName '0.3-test'
+        versionCode 10
+        versionName '1.0'
     }
 
     // 시험용 고정 서명키: 빌드할 때마다 키가 바뀌면 업데이트 설치가 안 되기 때문

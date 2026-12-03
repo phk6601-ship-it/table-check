@@ -12,7 +12,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.provider.Settings;
-import android.view.WindowManager;
 
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -37,6 +36,8 @@ import java.util.concurrent.Executors;
 public class DnsVpnService extends VpnService implements Runnable {
 
     static volatile boolean running;
+    /** 선생님이 AI 차단을 켠 수업 중일 때만 true (GuardService가 설정) */
+    static volatile boolean blockAiNow;
     static final String ACTION_STOP = "kr.gangbuk.tabletcheck.STOP_VPN";
 
     private static final String VPN_ADDR = "10.111.222.2";
@@ -77,7 +78,7 @@ public class DnsVpnService extends VpnService implements Runnable {
         try {
             upstream = findUpstream();
             Builder b = new Builder()
-                    .setSession("태블릿 점검")
+                    .setSession("수업 관리")
                     .addAddress(VPN_ADDR, 32)
                     .addDnsServer(DNS_ADDR)
                     .addRoute(DNS_ADDR, 32)   // DNS 요청만 VPN으로, 나머지 인터넷은 그대로
@@ -158,7 +159,7 @@ public class DnsVpnService extends VpnService implements Runnable {
         final byte[] dst = Arrays.copyOfRange(p, 16, 20);
 
         String name = qname(q);
-        if (name != null && Store.blockAi(this) && isAiDomain(name)) {
+        if (name != null && blockAiNow && isAiDomain(name)) {
             write(dst, src, 53, sport, nxdomain(q));
             notice(name);
             return;
@@ -247,15 +248,19 @@ public class DnsVpnService extends VpnService implements Runnable {
 
     private void notice(final String name) {
         long now = System.currentTimeMillis();
-        Long last = lastNotice.get(name);
-        if (last != null && now - last < 10_000) return;
-        lastNotice.put(name, now);
-        Store.log(this, "🤖 차단: AI 사이트 " + name);
+        synchronized (lastNotice) {
+            Long last = lastNotice.get(name);
+            if (last != null && now - last < 10_000) return;
+            lastNotice.put(name, now);
+        }
+        GuardService g = GuardService.instance;
+        if (g != null) g.event("🤖 AI 사이트 차단: " + name);
+        else Store.log(this, "🤖 AI 사이트 차단: " + name);
         main.post(new Runnable() {
             @Override public void run() {
-                if (Settings.canDrawOverlays(DnsVpnService.this)) {
-                    Overlay.show(getApplicationContext(), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                            "🤖", "AI 사이트는 선생님이 허용할 때만 쓸 수 있어요", name, 3);
+                if (Settings.canDrawOverlays(DnsVpnService.this) && !Overlay.MAIN.key().startsWith("lock:")) {
+                    Overlay.MAIN.show(DnsVpnService.this, "block", "🤖",
+                            "AI 사이트는 선생님이 허용할 때만 쓸 수 있어요", name, 3);
                 }
             }
         });
@@ -288,7 +293,9 @@ public class DnsVpnService extends VpnService implements Runnable {
 
     @Override
     public void onRevoke() {
-        Store.log(this, "⚠️ VPN 연결이 해제됨 (설정에서 누군가 껐을 수 있어요)");
+        GuardService g = GuardService.instance;
+        if (g != null) g.event("⚠️ AI 사이트 차단(VPN)이 꺼짐");
+        else Store.log(this, "⚠️ AI 사이트 차단(VPN)이 꺼짐");
         shutdown(false);
         super.onRevoke();
     }

@@ -1,0 +1,67 @@
+{
+  "rules": {
+    "config": {
+      ".read": "(auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/teachers/' + auth.token.email.replace('.', ',')).exists()))",
+      ".write": "(auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/admins/' + auth.token.email.replace('.', ',')).val() == true))",
+      "pinHash": {
+        ".read": "auth != null"
+      }
+    },
+    "rosters": {
+      ".read": "(auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/teachers/' + auth.token.email.replace('.', ',')).exists()))",
+      ".write": "(auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/admins/' + auth.token.email.replace('.', ',')).val() == true))"
+    },
+    "rosterHash": {
+      ".write": "(auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/admins/' + auth.token.email.replace('.', ',')).val() == true))",
+      "$c": {
+        "$n": {
+          ".read": "auth != null"
+        }
+      }
+    },
+    "devices": {
+      ".read": "(auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/teachers/' + auth.token.email.replace('.', ',')).exists()))",
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "(auth != null && auth.uid == $uid) || (auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/admins/' + auth.token.email.replace('.', ',')).val() == true))",
+        ".validate": "newData.hasChildren(['cls','num','name','hash']) && newData.child('hash').val() == root.child('rosterHash/' + newData.child('cls').val() + '/' + newData.child('num').val()).val()"
+      }
+    },
+    "classes": {
+      "$c": {
+        "session": {
+          ".read": "auth != null",
+          ".write": "(auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/teachers/' + auth.token.email.replace('.', ',')).exists()))"
+        },
+        "status": {
+          ".read": "(auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/teachers/' + auth.token.email.replace('.', ',')).exists()))",
+          ".write": "(auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/teachers/' + auth.token.email.replace('.', ',')).exists()))",
+          "$n": {
+            ".write": "(auth != null && root.child('devices/' + auth.uid + '/cls').val() == $c && root.child('devices/' + auth.uid + '/num').val() == $n)"
+          }
+        },
+        "thumbs": {
+          ".read": "(auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/teachers/' + auth.token.email.replace('.', ',')).exists()))",
+          ".write": "(auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/teachers/' + auth.token.email.replace('.', ',')).exists()))",
+          "$n": {
+            ".write": "(auth != null && root.child('devices/' + auth.uid + '/cls').val() == $c && root.child('devices/' + auth.uid + '/num').val() == $n)"
+          }
+        },
+        "live": {
+          ".read": "(auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/teachers/' + auth.token.email.replace('.', ',')).exists()))",
+          ".write": "(auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/teachers/' + auth.token.email.replace('.', ',')).exists()))",
+          "$n": {
+            ".write": "(auth != null && root.child('devices/' + auth.uid + '/cls').val() == $c && root.child('devices/' + auth.uid + '/num').val() == $n)"
+          }
+        },
+        "events": {
+          ".read": "(auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/teachers/' + auth.token.email.replace('.', ',')).exists()))",
+          ".write": "(auth != null && auth.token.email != null && auth.token.email_verified == true && (auth.token.email == '__ADMIN_EMAIL__' || root.child('config/teachers/' + auth.token.email.replace('.', ',')).exists()))",
+          "$id": {
+            ".write": "!data.exists() && auth != null && root.child('devices/' + auth.uid + '/cls').val() == $c && newData.child('num').val() == root.child('devices/' + auth.uid + '/num').val()"
+          }
+        }
+      }
+    }
+  }
+}
