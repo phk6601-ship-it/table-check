@@ -538,8 +538,7 @@ function levelOf(st, s) {
   const badges = [];
   const p = st.perm || {};
   if (p.usage === false || p.overlay === false) badges.push(["r", "권한 꺼짐"]);
-  if (p.vpn === false) badges.push(["o", "AI사이트 차단 꺼짐"]);
-  if (p.capture === false) badges.push(["o", "화면 공유 안 함"]);
+  if (p.capture === false) badges.push(["o", "화면 공유 안 함 (AI사이트 감지 안 됨)"]);
   if (st.locked) badges.push(["", "잠김"]);
   const lvl = badges.some(b => b[0] === "r") ? "warn" : badges.some(b => b[0] === "o") ? "warn" : "ok";
   return [lvl, st.app ? "📱 " + st.app : "", badges];

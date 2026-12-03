@@ -33,6 +33,7 @@ import java.util.Arrays;
  * 수업 중 화면 사진.
  * - 평소: 10초마다 작은 사진(긴 변 480px)을 선생님께
  * - 선생님이 이 학생 화면을 열면(live): 1초마다 선명한 사진(긴 변 1080px)
+ * - 브라우저를 쓰는 중이면 2.5초마다 주소창 글자를 읽어 AI 사이트를 찾음 (태블릿 안에서만 처리)
  * 수업이 끝나면 GuardService가 멈춘다.
  */
 public class CaptureService extends Service {
@@ -41,7 +42,8 @@ public class CaptureService extends Service {
     static volatile boolean live;
 
     static final int THUMB_MS = 10_000, LIVE_MS = 1_000;
-    static final int CAP_LONG = 1080, THUMB_LONG = 480;
+    static final int CAP_LONG = 1600, LIVE_LONG = 1080, THUMB_LONG = 480;
+    static final int OCR_MS = 2500;
 
     private MediaProjection mp;
     private VirtualDisplay vd;
@@ -54,7 +56,8 @@ public class CaptureService extends Service {
     private byte[] frame;
     private int rowStride, pixelStride, cw, ch;
     private boolean hasFrame;
-    private long lastCopy, lastThumb;
+    private long lastCopy, lastThumb, lastOcr;
+    private AiSiteReader reader2;
     private int lastThumbHash;
 
     @Override
@@ -130,19 +133,51 @@ public class CaptureService extends Service {
         }
     }
 
-    private Bitmap currentBitmap() {
+    private Bitmap currentBitmap() { return region(0, ch); }
+
+    /** 최근 화면 중 y0~y1 줄만 비트맵으로 */
+    private Bitmap region(int y0, int y1) {
         synchronized (lock) {
             if (!hasFrame) return null;
-            int[] px = new int[cw * ch];
-            for (int y = 0; y < ch; y++) {
-                int row = y * rowStride;
+            y0 = Math.max(0, y0);
+            y1 = Math.min(ch, y1);
+            int h = y1 - y0;
+            if (h <= 0) return null;
+            int[] px = new int[cw * h];
+            for (int y = 0; y < h; y++) {
+                int row = (y0 + y) * rowStride;
                 for (int x = 0; x < cw; x++) {
                     int o = row + x * pixelStride;
                     if (o + 2 >= frame.length) break;
                     px[y * cw + x] = 0xFF000000 | ((frame[o] & 0xFF) << 16) | ((frame[o + 1] & 0xFF) << 8) | (frame[o + 2] & 0xFF);
                 }
             }
-            return Bitmap.createBitmap(px, cw, ch, Bitmap.Config.ARGB_8888);
+            return Bitmap.createBitmap(px, cw, h, Bitmap.Config.ARGB_8888);
+        }
+    }
+
+    /** 브라우저를 쓰는 중이면 주소창이 있는 위·아래 띠만 읽어서 AI 사이트 주소를 찾는다. */
+    private void checkAiSite() {
+        long now = System.currentTimeMillis();
+        if (now - lastOcr < OCR_MS || !GuardService.browserFg) return;
+        lastOcr = now;
+        Bitmap top = region(0, Math.round(ch * 0.22f));
+        Bitmap bottom = region(Math.round(ch * 0.86f), ch);
+        if (top == null) return;
+        try {
+            if (reader2 == null) reader2 = new AiSiteReader();
+            String hit = reader2.find(top);
+            if (hit == null && bottom != null) hit = reader2.find(bottom);
+            if (hit != null) {
+                final String d = hit;
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        GuardService g = GuardService.instance;
+                        if (g != null) g.onAiSite(d);
+                    }
+                });
+            }
+        } catch (Throwable ignored) {
         }
     }
 
@@ -163,13 +198,16 @@ public class CaptureService extends Service {
             long started = SystemClock.uptimeMillis();
             try {
                 if (GuardService.activeNow() && Store.registered(CaptureService.this)) {
-                    Bitmap b = currentBitmap();
+                    checkAiSite();
+                    long nowT = System.currentTimeMillis();
+                    boolean needFull = live || nowT - lastThumb >= THUMB_MS;
+                    Bitmap b = needFull ? currentBitmap() : null;
                     if (b != null) {
                         String base = "classes/" + Store.cls(CaptureService.this) + "/";
                         String num = Store.num(CaptureService.this);
                         long now = System.currentTimeMillis();
                         if (live) {
-                            byte[] j = jpeg(b, CAP_LONG, 55);
+                            byte[] j = jpeg(b, LIVE_LONG, 55);
                             JSONObject o = new JSONObject()
                                     .put("img", Base64.encodeToString(j, Base64.NO_WRAP))
                                     .put("ts", Fb.serverTs());
@@ -212,7 +250,8 @@ public class CaptureService extends Service {
         try { if (reader != null) reader.close(); } catch (Exception ignored) {}
         try { if (mp != null) mp.stop(); } catch (Exception ignored) {}
         if (ht != null) ht.quitSafely();
-        vd = null; reader = null; mp = null; bg = null;
+        if (reader2 != null) reader2.close();
+        vd = null; reader = null; mp = null; bg = null; reader2 = null;
         if (was) {
             Store.log(this, "⏹ 화면 공유 멈춤");
             GuardService g = GuardService.instance;

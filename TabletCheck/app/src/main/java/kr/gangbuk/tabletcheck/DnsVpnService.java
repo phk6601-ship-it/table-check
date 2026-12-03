@@ -293,9 +293,7 @@ public class DnsVpnService extends VpnService implements Runnable {
 
     @Override
     public void onRevoke() {
-        GuardService g = GuardService.instance;
-        if (g != null) g.event("⚠️ AI 사이트 차단(VPN)이 꺼짐");
-        else Store.log(this, "⚠️ AI 사이트 차단(VPN)이 꺼짐");
+        Store.log(this, "⚠️ AI 사이트 차단(VPN)이 꺼짐");
         shutdown(false);
         super.onRevoke();
     }

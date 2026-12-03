@@ -45,8 +45,8 @@ public class MainActivity extends Activity {
     private interface Check { boolean ok(); }
 
     private static final class Step {
-        final LinearLayout card; final TextView status; final Check check;
-        Step(LinearLayout c, TextView s, Check k) { card = c; status = s; check = k; }
+        final LinearLayout card; final TextView status; final Check check; final boolean optional;
+        Step(LinearLayout c, TextView s, Check k, boolean o) { card = c; status = s; check = k; optional = o; }
     }
 
     private final List<Step> steps = new ArrayList<>();
@@ -237,22 +237,22 @@ public class MainActivity extends Activity {
     private void buildSteps() {
         addStep("② 사용 정보 접근", "수업 중 유튜브·AI 앱을 막는 데 필요해요.\n목록에서 '수업 관리' → 허용",
                 new Check() { public boolean ok() { return Perm.usage(MainActivity.this); } },
-                "설정 열기", open(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+                "설정 열기", open(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)), false);
         addStep("③ 다른 앱 위에 표시", "선생님 잠금 화면을 띄우는 데 필요해요.",
                 new Check() { public boolean ok() { return Perm.overlay(MainActivity.this); } },
-                "설정 열기", open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri())));
+                "설정 열기", open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri())), false);
         addStep("④ 알림 허용", "'수업 관리' 알림을 보여 줘요.",
                 new Check() { public boolean ok() { return Perm.notif(MainActivity.this); } },
-                "허용하기", new View.OnClickListener() { public void onClick(View v) { askNotif(); } });
+                "허용하기", new View.OnClickListener() { public void onClick(View v) { askNotif(); } }, false);
         addStep("⑤ 배터리 최적화 제외", "앱이 저절로 꺼지지 않게 해요. '허용'을 누르세요.",
                 new Check() { public boolean ok() { return Perm.battery(MainActivity.this); } },
-                "설정 열기", open(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri())));
-        addStep("⑥ AI 사이트 차단 연결 (VPN)", "'연결 요청' 창에서 확인을 누르세요. 태블릿 안에서만 동작하고 인터넷 속도에는 영향이 없어요.",
+                "설정 열기", open(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri())), false);
+        addStep("⑥ (선택) AI 사이트 차단 연결", "눌러서 '연결'이 되면 좋고, 학교 태블릿에서 안 되면 건너뛰어도 돼요.\n(AI 사이트는 수업 중 화면 공유로도 막아요.)",
                 new Check() { public boolean ok() { return Perm.vpnConsented(MainActivity.this) && DnsVpnService.running; } },
-                "연결하기", new View.OnClickListener() { public void onClick(View v) { requestVpn(); } });
+                "연결해 보기", new View.OnClickListener() { public void onClick(View v) { requestVpn(); } }, true);
     }
 
-    private void addStep(String title, String desc, Check check, String btn, View.OnClickListener onClick) {
+    private void addStep(String title, String desc, Check check, String btn, View.OnClickListener onClick, boolean optional) {
         LinearLayout c = card();
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
@@ -264,7 +264,7 @@ public class MainActivity extends Activity {
         c.addView(text(desc, 14, 0xFF4B5563, false));
         c.addView(button(btn, onClick));
         stepsBox.addView(c, margin());
-        steps.add(new Step(c, st, check));
+        steps.add(new Step(c, st, check, optional));
     }
 
     private void askNotif() {
@@ -274,10 +274,10 @@ public class MainActivity extends Activity {
     private void requestVpn() {
         Intent consent;
         try { consent = VpnService.prepare(this); }
-        catch (Exception e) { toast("VPN을 쓸 수 없어요. 선생님께 알려 주세요."); return; }
+        catch (Exception e) { toast("이 태블릿에서는 연결할 수 없어요. 건너뛰어도 돼요."); return; }
         if (consent != null) {
             try { startActivityForResult(consent, REQ_VPN); }
-            catch (Exception e) { toast("VPN 허용 창을 열 수 없어요. 선생님께 알려 주세요."); }
+            catch (Exception e) { toast("이 태블릿에서는 연결할 수 없어요. 건너뛰어도 돼요."); }
         } else {
             startVpn();
         }
@@ -315,7 +315,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_VPN) {
             if (resultCode == RESULT_OK) startVpn();
-            else toast("VPN 연결을 허용해야 해요.");
+            else toast("연결하지 않았어요. 건너뛰어도 돼요.");
         } else if (requestCode == REQ_CAPTURE) {
             if (resultCode == RESULT_OK && data != null) {
                 try {
@@ -402,14 +402,19 @@ public class MainActivity extends Activity {
         regCard.setVisibility(reg ? View.GONE : View.VISIBLE);
         stepsBox.setVisibility(reg ? View.VISIBLE : View.GONE);
 
-        int pass = 0;
+        int pass = 0, required = 0;
         boolean nextMarked = false;
         for (Step s : steps) {
+            if (!s.optional) required++;
             if (s.check.ok()) {
-                pass++;
+                if (!s.optional) pass++;
                 s.status.setText("✅");
                 s.status.setTextColor(0xFF15803D);
                 s.card.setBackground(round(0xFFF0FDF4));
+            } else if (s.optional) {
+                s.status.setText("선택");
+                s.status.setTextColor(0xFF9CA3AF);
+                s.card.setBackground(round(0xFFF3F4F6));
             } else {
                 s.status.setText(nextMarked ? "⬜" : "👉 지금");
                 s.status.setTextColor(nextMarked ? 0xFF9CA3AF : 0xFFB45309);
@@ -417,7 +422,7 @@ public class MainActivity extends Activity {
                 nextMarked = true;
             }
         }
-        boolean allOk = reg && pass == steps.size();
+        boolean allOk = reg && pass == required;
         doneView.setVisibility(allOk ? View.VISIBLE : View.GONE);
         doneView.setText("✅ 준비 끝! 이제 이 앱을 닫아도 돼요.\n수업이 시작되면 '화면 공유' 창이 떠요 → '전체 화면' → 시작");
 

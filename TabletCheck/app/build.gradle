@@ -10,8 +10,8 @@ android {
         applicationId 'kr.gangbuk.tabletcheck'
         minSdk 26
         targetSdk 34
-        versionCode 10
-        versionName '1.0'
+        versionCode 11
+        versionName '1.1'
     }
 
     // 시험용 고정 서명키: 빌드할 때마다 키가 바뀌면 업데이트 설치가 안 되기 때문
@@ -40,4 +40,9 @@ android {
         abortOnError false
         checkReleaseBuilds false
     }
+}
+
+dependencies {
+    // 주소창 글자 인식 (태블릿 안에서만 동작하는 ML Kit, 모델 포함형)
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
 }

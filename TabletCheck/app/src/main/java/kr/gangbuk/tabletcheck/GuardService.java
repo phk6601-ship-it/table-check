@@ -42,6 +42,8 @@ public class GuardService extends Service {
 
     // ───── 수업 상태 (네트워크 스레드가 갱신, 메인 스레드가 적용) ─────
     static volatile boolean sessActive;
+    /** 지금 화면 맨 앞이 브라우저인지 (CaptureService가 주소창 글자를 읽을지 결정) */
+    static volatile boolean browserFg;
     static volatile String sessTeacher = "";
     private static volatile long sessEndsAt, sessStartedAt;
     private static volatile boolean sLock, sBlockYt, sBlockAi, sFocus;
@@ -68,6 +70,10 @@ public class GuardService extends Service {
     private ScheduledExecutorService net;
     private UsageStatsManager usm;
     private final Map<String, Boolean> aiCache = new HashMap<>();
+    private final Set<String> browsers = new HashSet<>(Arrays.asList(
+            "com.android.chrome", "com.sec.android.app.sbrowser", "com.sec.android.app.sbrowser.beta",
+            "com.naver.whale", "com.microsoft.emmx", "org.mozilla.firefox", "com.brave.browser",
+            "com.opera.browser", "com.duckduckgo.mobile.android"));
     private final Map<String, Long> evRate = new HashMap<>();
     private final ConcurrentLinkedQueue<String> events = new ConcurrentLinkedQueue<>();
 
@@ -101,6 +107,12 @@ public class GuardService extends Service {
             ResolveInfo ri = getPackageManager().resolveActivity(
                     new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
             if (ri != null && ri.activityInfo != null) homePkg = ri.activityInfo.packageName;
+        } catch (Exception ignored) {}
+        try {
+            for (ResolveInfo ri : getPackageManager().queryIntentActivities(
+                    new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")), PackageManager.MATCH_ALL)) {
+                if (ri.activityInfo != null) browsers.add(ri.activityInfo.packageName);
+            }
         } catch (Exception ignored) {}
         lastQuery = System.currentTimeMillis() - 10_000;
         running = true;
@@ -200,6 +212,7 @@ public class GuardService extends Service {
         }
         if (top == null || IGNORE.contains(top) || top.equals(fg)) return;
         fg = top;
+        browserFg = browsers.contains(top);
         String label = top.equals(homePkg) ? "홈 화면" : Store.label(this, top);
         curPkg = top;
         curApp = label;
@@ -211,9 +224,29 @@ public class GuardService extends Service {
         } else if (isAiApp(top)) {
             // 차단 중이면 block()에서 알림
             if (activeNow() && !sBlockAi) event("🤖 AI 앱 사용: " + label);
-        } else if (!top.equals(homePkg)) {
+        } else if (!top.equals(homePkg) && !browsers.contains(top)) {
             lastNormal = top;
         }
+    }
+
+    static boolean aiBlockOn() { return activeNow() && sBlockAi; }
+
+    /** CaptureService가 주소창에서 AI 사이트 주소를 읽었을 때 (메인 스레드에서 호출) */
+    void onAiSite(String domain) {
+        if (!activeNow() || !browserFg) return;
+        if (!sBlockAi) { event("🌐 AI 사이트 사용: " + domain); return; }
+        if (sLock) return;
+        long now = System.currentTimeMillis();
+        if (now - lastBlock < 2000) return;
+        lastBlock = now;
+        // 브라우저 자체가 AI 사이트를 띄우고 있으므로 브라우저로 되돌리지 않고 홈 화면으로 보낸다
+        try {
+            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception ignored) {}
+        event("🤖 AI 사이트 차단: " + domain);
+        Overlay.MAIN.show(this, "block", "🤖", "AI 사이트는 선생님이 허용할 때만 쓸 수 있어요",
+                domain + " · 브라우저를 닫고 수업 화면으로 돌아가세요", 4);
     }
 
     boolean isAiApp(String pkg) {
