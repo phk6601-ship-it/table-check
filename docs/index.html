@@ -252,7 +252,7 @@
       </div>
       <textarea class="roster" id="rosterText" placeholder="1 김철수&#10;2 이영희&#10;3 박민수"></textarea>
       <div class="form-row">
-        <button class="primary" id="btnRosterSave">이 반 명단 저장</button>
+        <button class="primary" id="btnRosterSave">명단 저장</button>
         <span class="muted" id="rosterInfo"></span>
       </div>
     </div>
@@ -738,14 +738,56 @@ function openAdminTab(t) {
 for (const id of ["#rosterCls", "#devCls"]) {
   $(id).innerHTML = CLASSES.map(c => `<option value="${c}">${GRADE}학년 ${c}반</option>`).join("");
 }
+$("#rosterCls").insertAdjacentHTML("afterbegin", `<option value="all">전체 반 한꺼번에 (반 번호 이름)</option>`);
+$("#rosterCls").value = String(CLASSES[0]);
 $("#rosterCls").onchange = loadRosterText;
 function loadRosterText() {
-  const c = $("#rosterCls").value, r = rosterOf(c);
+  const c = $("#rosterCls").value;
+  if (c === "all") {
+    const lines = [];
+    let total = 0;
+    for (const k of CLASSES) {
+      const r = rosterOf(k);
+      for (const n of Object.keys(r).map(Number).sort((a, b) => a - b)) { lines.push(`${k} ${n} ${r[n]}`); total++; }
+    }
+    $("#rosterText").value = lines.join("\n");
+    $("#rosterText").placeholder = "3 1 김철수\n3 2 이영희\n4 1 박민수   ← 한 줄에 「반 번호 이름」";
+    $("#rosterInfo").textContent = total ? `현재 전체 ${total}명` : "아직 명단 없음";
+    return;
+  }
+  $("#rosterText").placeholder = "1 김철수\n2 이영희\n3 박민수";
+  const r = rosterOf(c);
   $("#rosterText").value = Object.keys(r).map(Number).sort((a, b) => a - b).map(n => `${n} ${r[n]}`).join("\n");
   $("#rosterInfo").textContent = Object.keys(r).length ? `현재 ${Object.keys(r).length}명` : "아직 명단 없음";
 }
+async function saveAllRosters() {
+  const byCls = {}, bad = [];
+  let count = 0;
+  for (const line of $("#rosterText").value.split(/\r?\n/)) {
+    const L = line.trim(); if (!L) continue;
+    const m = /^(\d)\s*[반\-.,)]?\s*(\d{1,2})\s*[.)\-:,번]?\s*([^\d\s].*)$/.exec(L);
+    if (!m || !CLASSES.includes(Number(m[1]))) { bad.push(L); continue; }
+    const c = m[1], n = String(Number(m[2])), nm = norm(m[3]);
+    if (Number(n) < 1 || Number(n) > MAX_NUM || !nm) { bad.push(L); continue; }
+    (byCls[c] = byCls[c] || {})[n] = nm;
+    count++;
+  }
+  if (bad.length) { toast("이 줄을 읽지 못했어요: " + bad.slice(0, 3).join(" / "), 5000); return; }
+  const cs = Object.keys(byCls).sort();
+  if (!cs.length) { toast("명단이 비어 있어요."); return; }
+  const summary = cs.map(c => `${c}반 ${Object.keys(byCls[c]).length}명`).join(", ");
+  if (!confirm(`${summary} (총 ${count}명)을 저장할까요?\n적힌 반의 기존 명단은 이 내용으로 바뀌어요.`)) return;
+  for (const c of cs) {
+    const hashes = {};
+    for (const n of Object.keys(byCls[c])) hashes[n] = await sha256(`${c}|${n}|${byCls[c][n]}`);
+    await set(ref(db, `rosters/${c}`), byCls[c]);
+    await set(ref(db, `rosterHash/${c}`), hashes);
+  }
+  toast(`저장했어요: ${summary}`, 4000); loadRosterText();
+}
 $("#btnRosterSave").onclick = async () => {
   const c = $("#rosterCls").value;
+  if (c === "all") return saveAllRosters();
   const names = {}, hashes = {}, bad = [];
   for (const line of $("#rosterText").value.split(/\r?\n/)) {
     const L = line.trim(); if (!L) continue;
