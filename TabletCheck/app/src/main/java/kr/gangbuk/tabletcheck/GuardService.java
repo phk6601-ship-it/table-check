@@ -506,6 +506,12 @@ public class GuardService extends Service {
 
         if (Store.uidChanged(this)) reRegister();
 
+        // 선생님이 등록을 풀었는지(새 학년 준비·등록 해제) 5분마다 확인
+        if (!Store.uidChanged(this) && now - lastRegCheck >= 5 * 60_000) {
+            lastRegCheck = now;
+            if (checkRegistrationGone()) return;
+        }
+
         if (sessActive && now >= sessEndsAt) onSessionEnd();
 
         long every = sessActive ? Cfg.ACTIVE_POLL_MS : Cfg.IDLE_POLL_MS;
@@ -797,6 +803,32 @@ public class GuardService extends Service {
                 return;
             }
         }
+    }
+
+    private long lastRegCheck = 0;
+
+    /**
+     * 서버에서 이 태블릿의 등록(devices/{uid})이 지워졌으면 태블릿 안의 등록도 지우고
+     * 등록 화면을 띄운다. 네트워크 오류일 때는 아무것도 하지 않는다.
+     */
+    private boolean checkRegistrationGone() {
+        String r;
+        try { r = Fb.db(this, "GET", "devices/" + Store.uid(this), null); }
+        catch (Exception e) { return false; }
+        if (r == null || !"null".equals(r.trim())) return false;
+        Store.log(this, "🗓️ 선생님이 등록을 풀었어요 → 다시 등록해 주세요");
+        if (sessActive) onSessionEnd();
+        Store.clearStudent(this);
+        updateNotif("등록이 풀렸어요. 앱을 열어 반·번호를 다시 등록해 주세요");
+        main.post(new Runnable() {
+            @Override public void run() {
+                try {
+                    startActivity(new Intent(GuardService.this, MainActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
+                } catch (Exception ignored) {}
+            }
+        });
+        return true;
     }
 
     /** 로그인 계정이 바뀌었을 때 같은 반·번호로 다시 등록 (명단 확인값은 저장해 둔 것 사용). */

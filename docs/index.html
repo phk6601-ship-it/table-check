@@ -425,6 +425,12 @@
       <li>「수업 종료」를 누르면 학생별 차단·사용·끊김·질문 횟수가 정리돼 나와요. <b>엑셀로 저장</b>하거나 <b>인쇄</b>할 수 있어요.</li>
       <li>수업 전 화면의 <b>📋 지난 수업 기록 보기</b>로 다시 볼 수 있어요(그 반 다음 수업을 시작하기 전까지).</li>
     </ul>
+    <h3>🗓️ 새 학년 준비</h3>
+    <ul>
+      <li>학년말에 관리자가 <b>⚙️ 관리 → 🗓️ 새 학년 준비</b>를 한 번 누르면 명단·태블릿 등록·기록·제출물이 모두 지워져요. 선생님 계정과 비밀번호는 남아요.</li>
+      <li>학생 태블릿(앱 2.2 이상)은 5분 안에 스스로 등록 화면으로 돌아가요. 새 명단을 넣고 아이들이 앱을 열어 반·번호·이름만 넣으면 돼요.</li>
+      <li>⚙️ 관리 → 등록된 태블릿의 「등록 해제」를 눌러도 그 태블릿만 등록 화면으로 돌아가요.</li>
+    </ul>
     <h3>설치 현황</h3>
     <ul>
       <li>수업 전 화면 명단에서 평일 학교 시간에 <b>20분 넘게 연결이 없는 태블릿</b>은 빨갛게 표시돼요(앱 삭제·꺼짐·와이파이 확인).</li>
@@ -474,6 +480,7 @@
       <button data-at="pin">비밀번호</button>
       <button data-at="devices">등록된 태블릿</button>
       <button data-at="guide">설치 안내</button>
+      <button data-at="year">🗓️ 새 학년 준비</button>
     </div>
 
     <div data-ap="roster">
@@ -511,6 +518,38 @@
     <div data-ap="devices" class="hidden">
       <div class="form-row"><select id="devCls"></select><span class="muted">반별로 등록된 태블릿과 마지막 확인 시각이에요.</span></div>
       <div id="devList"></div>
+    </div>
+
+    <div data-ap="year" class="hidden">
+      <h3 style="margin-top:4px">🗓️ 새 학년 준비 (학년말에 한 번)</h3>
+      <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:12px;padding:12px 14px">
+          <b>지워지는 것</b>
+          <ul style="margin:6px 0 0;padding-left:20px">
+            <li>모든 반 명단</li>
+            <li>모든 태블릿 등록 (반·번호·이름)</li>
+            <li>수업 기록, 화면 사진, 알림</li>
+            <li>보낸 자료, 받은 제출물</li>
+          </ul>
+        </div>
+        <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:12px;padding:12px 14px">
+          <b>남는 것</b>
+          <ul style="margin:6px 0 0;padding-left:20px">
+            <li>선생님 계정 목록</li>
+            <li>선생님 메뉴 비밀번호</li>
+            <li>학생 태블릿에 깔린 앱과 권한 설정</li>
+          </ul>
+        </div>
+      </div>
+      <p style="margin:12px 0 6px">지우고 나면 학생 태블릿(앱 2.2 이상)이 5분 안에 스스로 알아채고 <b>등록 화면</b>으로 돌아가요. 새 학년에 <b>새 명단을 넣고</b> 아이들이 앱을 열어 반·번호·이름만 넣으면 돼요. 비밀번호도, QR도 필요 없어요.</p>
+      <div class="form-row">
+        <button id="btnYearBackup">⬇ 지우기 전에 올해 명단 내려받기 (CSV)</button>
+      </div>
+      <div class="form-row">
+        <input id="yrConfirm" placeholder="확인: 「새 학년」 입력" style="min-width:220px">
+        <button class="danger" id="btnYearReset">🗓️ 모두 지우고 새 학년 준비</button>
+      </div>
+      <p class="muted" id="yrInfo"></p>
     </div>
 
     <div data-ap="guide" class="hidden">
@@ -1538,6 +1577,42 @@ $("#btnPinSave").onclick = async () => {
   $("#pinNew").value = ""; $("#pinInfo").textContent = "저장했어요. 학생 태블릿 선생님 메뉴에서 이 비밀번호를 쓰세요.";
 };
 
+/* 🗓️ 새 학년 준비 */
+$("#btnYearBackup").onclick = async () => {
+  const ro = (await get(ref(db, "rosters"))).val() || {};
+  const rows = [["반", "번호", "이름"]];
+  for (const c of Object.keys(ro).sort((a, b) => a - b))
+    for (const n of Object.keys(ro[c] || {}).sort((a, b) => a - b)) rows.push([c, n, ro[c][n]]);
+  if (rows.length === 1) { toast("저장된 명단이 없어요."); return; }
+  const csv = "\ufeff" + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  const d0 = new Date(), sy = d0.getMonth() < 2 ? d0.getFullYear() - 1 : d0.getFullYear();
+  a.download = `${sy}학년도 ${GRADE}학년 명단.csv`; a.click();
+};
+$("#btnYearReset").onclick = async () => {
+  if ($("#yrConfirm").value.replace(/\s/g, "") !== "새학년") { toast("확인 칸에 「새 학년」이라고 적어 주세요."); return; }
+  const live = CLASSES.filter(c => sessions[c] && sessions[c].active && sessions[c].endsAt > now());
+  if (live.length && !confirm(`지금 ${live.map(c => c + "반").join(", ")} 수업이 진행 중이에요. 그래도 지울까요?`)) return;
+  if (!confirm("명단·태블릿 등록·기록·제출물을 모두 지울까요?\n되돌릴 수 없어요.")) return;
+  $("#yrInfo").textContent = "지우는 중…";
+  const paths = [];
+  const devs = (await get(ref(db, "devices"))).val() || {};
+  for (const uid of Object.keys(devs)) paths.push(`devices/${uid}`);
+  for (const c of CLASSES) for (const k of ["session", "status", "thumbs", "live", "events", "files", "fileData", "subs", "subsIndex"]) paths.push(`classes/${c}/${k}`);
+  paths.push("rosters", "rosterHash");
+  const ups = {}; for (const p of paths) ups[p] = null;
+  ups["config/yearResetAt"] = now();
+  try {
+    await update(ref(db), ups);
+  } catch (e) {
+    for (const p of paths) await remove(ref(db, p)).catch(() => {});
+    await set(ref(db, "config/yearResetAt"), now()).catch(() => {});
+  }
+  $("#yrConfirm").value = "";
+  $("#yrInfo").textContent = `다 지웠어요 (태블릿 ${Object.keys(devs).length}대 등록 해제). 새 학년이 되면 「반 명단」에 새 명단을 넣어 주세요.`;
+  toast("새 학년 준비가 끝났어요.", 4000);
+};
+
 $("#devCls").onchange = loadDevices;
 async function loadDevices() {
   const c = $("#devCls").value;
@@ -1551,7 +1626,7 @@ async function loadDevices() {
     sp.textContent = `${n}번 ${s.name || ""} · ${s.model || ""} · 앱 ${s.ver || "?"} · 마지막 확인 ${s.seen ? ago(now() - s.seen) : "-"}`;
     const del = document.createElement("button"); del.textContent = "등록 해제";
     del.onclick = async () => {
-      if (!confirm(`${n}번 ${s.name || ""} 태블릿 등록을 해제할까요? (태블릿에서 다시 등록해야 해요)`)) return;
+      if (!confirm(`${n}번 ${s.name || ""} 태블릿 등록을 해제할까요? (태블릿이 5분 안에 등록 화면으로 돌아가요)`)) return;
       if (s.uid) await remove(ref(db, `devices/${s.uid}`)).catch(() => {});
       await remove(ref(db, `classes/${c}/status/${n}`));
       loadDevices();
