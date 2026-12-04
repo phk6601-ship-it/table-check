@@ -455,7 +455,7 @@ public class MainActivity extends Activity {
 
         capBtn.setVisibility(reg && GuardService.activeNow() && !CaptureService.running ? View.VISIBLE : View.GONE);
         handBtn.setVisibility(reg && GuardService.activeNow() && !GuardService.handOff() ? View.VISIBLE : View.GONE);
-        sendBtn.setVisibility(reg && GuardService.activeNow() ? View.VISIBLE : View.GONE);
+        sendBtn.setVisibility(reg && GuardService.activeNow() && GuardService.submitOn() ? View.VISIBLE : View.GONE);
         handBtn.setText(GuardService.handSentRecently() ? "✋ 선생님께 알렸어요" : "✋ 선생님께 질문하기");
 
         if (logView.getVisibility() == View.VISIBLE) {

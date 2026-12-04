@@ -47,7 +47,7 @@ public class GuardService extends Service {
     static volatile boolean browserFg;
     static volatile String sessTeacher = "";
     private static volatile long sessEndsAt, sessStartedAt;
-    private static volatile boolean sLock, sBlockYt, sBlockAi, sFocus, sBlockGame, sAllowOnly, sNoHand;
+    private static volatile boolean sLock, sBlockYt, sBlockAi, sFocus, sBlockGame, sAllowOnly, sNoHand, sHandOn, sSubmitOn;
     private static volatile Set<String> sAllowSet = new HashSet<>();
     private static volatile String sLockMsg = "", sLiveNum = null;
 
@@ -227,10 +227,13 @@ public class GuardService extends Service {
         // ✋ 질문 버튼 (수업 중, 잠금이 아닐 때)
         if (act && !sLock) {
             boolean sent = System.currentTimeMillis() < handSentUntil;
-            if (sNoHand) Overlay.HAND.hide();
-            else Overlay.HAND.button(this, sent ? "✋ 보냈어요" : "✋ 질문", sent ? 0xE615803D : 0xD92563EB, handTap);
-            int y = Math.round(78 * getResources().getDisplayMetrics().density);
-            Overlay.SEND.button(this, "📤 제출", 0xD90F766E, y, sendTap);
+            // 선생님이 「질문 받기」·「제출 받기」를 켰을 때만 버튼을 띄운다
+            if (sHandOn) Overlay.HAND.button(this, sent ? "✋ 보냈어요" : "✋ 질문", sent ? 0xE615803D : 0xD92563EB, handTap);
+            else Overlay.HAND.hide();
+            if (sSubmitOn) {
+                int y = sHandOn ? Math.round(78 * getResources().getDisplayMetrics().density) : 0;
+                Overlay.SEND.button(this, "📤 제출", 0xD90F766E, y, sendTap);
+            } else Overlay.SEND.hide();
         } else {
             Overlay.HAND.hide();
             Overlay.SEND.hide();
@@ -328,7 +331,7 @@ public class GuardService extends Service {
 
     /** ✋ 질문: 선생님 화면에 알림 + 칸에 표시 */
     void raiseHand() {
-        if (!activeNow() || sNoHand) return;
+        if (!activeNow() || !sHandOn) return;
         long now = System.currentTimeMillis();
         if (now - lastHand < 10_000) return;
         lastHand = now;
@@ -337,7 +340,9 @@ public class GuardService extends Service {
         event("✋ 질문 있어요");
     }
 
-    static boolean handOff() { return sNoHand; }
+    static boolean handOff() { return !sHandOn; }
+
+    static boolean submitOn() { return sSubmitOn; }
 
     private boolean dexNow;
 
@@ -556,6 +561,8 @@ public class GuardService extends Service {
         sFocus = s.optBoolean("focus");
         sBlockGame = s.optBoolean("blockGame");
         sNoHand = s.optBoolean("noHand");
+        sHandOn = s.optBoolean("handOn");
+        sSubmitOn = s.optBoolean("submitOn");
         sAllowOnly = s.optBoolean("allowOnly");
         Set<String> allow = new HashSet<>();
         for (String a : s.optString("allowApps", "").split(",")) if (!a.trim().isEmpty()) allow.add(a.trim());
@@ -637,6 +644,8 @@ public class GuardService extends Service {
         sAllowOnly = false;
         sBlockGame = false;
         sNoHand = false;
+        sHandOn = false;
+        sSubmitOn = false;
         main.post(new Runnable() {
             @Override public void run() {
                 DnsVpnService.blockAiNow = false;
