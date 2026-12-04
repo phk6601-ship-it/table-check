@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private LinearLayout root, regCard, stepsBox;
     private TextView whoView, sessView, doneView, logView;
-    private Button handBtn, sendBtn;
+    private Button handBtn, sendBtn, capBtn;
     private String pickedCls = "";
     private final List<Button> clsButtons = new ArrayList<>();
     private boolean busy;
@@ -77,6 +77,11 @@ public class MainActivity extends Activity {
         root.addView(whoView);
         sessView = text("", 16, 0xFF374151, false);
         root.addView(sessView);
+        capBtn = button("📸 화면 공유 켜기", new View.OnClickListener() {
+            @Override public void onClick(View v) { if (GuardService.activeNow()) requestCapture(); }
+        });
+        capBtn.setVisibility(View.GONE);
+        root.addView(capBtn);
         handBtn = button("✋ 선생님께 질문하기", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 GuardService g = GuardService.instance;
@@ -448,6 +453,7 @@ public class MainActivity extends Activity {
                 + (CaptureService.running ? " · 화면 공유 중" : " · 화면 공유 꺼짐"));
         else sessView.setText(GuardService.running ? "⚪ 대기 중 (수업이 시작되면 자동으로 연결돼요)" : "⚠️ 관리 서비스가 꺼져 있어요");
 
+        capBtn.setVisibility(reg && GuardService.activeNow() && !CaptureService.running ? View.VISIBLE : View.GONE);
         handBtn.setVisibility(reg && GuardService.activeNow() && !GuardService.handOff() ? View.VISIBLE : View.GONE);
         sendBtn.setVisibility(reg && GuardService.activeNow() ? View.VISIBLE : View.GONE);
         handBtn.setText(GuardService.handSentRecently() ? "✋ 선생님께 알렸어요" : "✋ 선생님께 질문하기");
