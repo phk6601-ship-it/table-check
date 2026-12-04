@@ -448,7 +448,7 @@ public class MainActivity extends Activity {
                 + (CaptureService.running ? " · 화면 공유 중" : " · 화면 공유 꺼짐"));
         else sessView.setText(GuardService.running ? "⚪ 대기 중 (수업이 시작되면 자동으로 연결돼요)" : "⚠️ 관리 서비스가 꺼져 있어요");
 
-        handBtn.setVisibility(reg && GuardService.activeNow() ? View.VISIBLE : View.GONE);
+        handBtn.setVisibility(reg && GuardService.activeNow() && !GuardService.handOff() ? View.VISIBLE : View.GONE);
         sendBtn.setVisibility(reg && GuardService.activeNow() ? View.VISIBLE : View.GONE);
         handBtn.setText(GuardService.handSentRecently() ? "✋ 선생님께 알렸어요" : "✋ 선생님께 질문하기");
 

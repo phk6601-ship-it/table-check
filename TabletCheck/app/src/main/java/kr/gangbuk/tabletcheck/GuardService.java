@@ -47,7 +47,7 @@ public class GuardService extends Service {
     static volatile boolean browserFg;
     static volatile String sessTeacher = "";
     private static volatile long sessEndsAt, sessStartedAt;
-    private static volatile boolean sLock, sBlockYt, sBlockAi, sFocus, sBlockGame, sAllowOnly;
+    private static volatile boolean sLock, sBlockYt, sBlockAi, sFocus, sBlockGame, sAllowOnly, sNoHand;
     private static volatile Set<String> sAllowSet = new HashSet<>();
     private static volatile String sLockMsg = "", sLiveNum = null;
 
@@ -212,7 +212,8 @@ public class GuardService extends Service {
         // ✋ 질문 버튼 (수업 중, 잠금이 아닐 때)
         if (act && !sLock) {
             boolean sent = System.currentTimeMillis() < handSentUntil;
-            Overlay.HAND.button(this, sent ? "✋ 보냈어요" : "✋ 질문", sent ? 0xE615803D : 0xD92563EB, handTap);
+            if (sNoHand) Overlay.HAND.hide();
+            else Overlay.HAND.button(this, sent ? "✋ 보냈어요" : "✋ 질문", sent ? 0xE615803D : 0xD92563EB, handTap);
             int y = Math.round(78 * getResources().getDisplayMetrics().density);
             Overlay.SEND.button(this, "📤 제출", 0xD90F766E, y, sendTap);
         } else {
@@ -312,7 +313,7 @@ public class GuardService extends Service {
 
     /** ✋ 질문: 선생님 화면에 알림 + 칸에 표시 */
     void raiseHand() {
-        if (!activeNow()) return;
+        if (!activeNow() || sNoHand) return;
         long now = System.currentTimeMillis();
         if (now - lastHand < 10_000) return;
         lastHand = now;
@@ -320,6 +321,8 @@ public class GuardService extends Service {
         handPending = true;
         event("✋ 질문 있어요");
     }
+
+    static boolean handOff() { return sNoHand; }
 
     static boolean handSentRecently() {
         GuardService g = instance;
@@ -519,6 +522,7 @@ public class GuardService extends Service {
         sBlockAi = s.optBoolean("blockAi");
         sFocus = s.optBoolean("focus");
         sBlockGame = s.optBoolean("blockGame");
+        sNoHand = s.optBoolean("noHand");
         sAllowOnly = s.optBoolean("allowOnly");
         Set<String> allow = new HashSet<>();
         for (String a : s.optString("allowApps", "").split(",")) if (!a.trim().isEmpty()) allow.add(a.trim());
@@ -599,6 +603,7 @@ public class GuardService extends Service {
         sFocus = false;
         sAllowOnly = false;
         sBlockGame = false;
+        sNoHand = false;
         main.post(new Runnable() {
             @Override public void run() {
                 DnsVpnService.blockAiNow = false;
