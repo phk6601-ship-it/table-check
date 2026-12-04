@@ -795,6 +795,7 @@ function levelOf(st, s) {
   const p = st.perm || {};
   if (p.usage === false || p.overlay === false) badges.push(["r", "권한 꺼짐"]);
   if (p.capture === false) badges.push(["o", "화면 공유 안 함 (AI사이트 감지 안 됨)"]);
+  if (st.dex) badges.push(["r", "🖥️ DeX 켬"]);
   if (st.locked) badges.push(["", "잠김"]);
   const lvl = badges.some(b => b[0] === "r") ? "warn" : badges.some(b => b[0] === "o") ? "warn" : "ok";
   return [lvl, st.app ? "📱 " + st.app : "", badges];
@@ -881,7 +882,7 @@ $("#btnSound").onclick = () => {
 function wantSound(msg) {
   if (soundMode === "off") return false;
   if (soundMode === "all") return true;
-  return /^(✋|🤖|🚫|🎮|🔴)/u.test(msg);
+  return /^(✋|🤖|🚫|🎮|🔴|🖥️ DeX\(데스크톱)/u.test(msg);
 }
 function beep() {
   try {
@@ -896,7 +897,7 @@ function beep() {
 function addEvent(who, msg, ts, live) {
   const box = $("#events");
   const d = document.createElement("div");
-  const hot = /^[🚫⚠️🔴🤖🟠✋🎮]/u.test(msg);
+  const hot = /^[🚫⚠️🔴🤖🟠✋🎮🖥]/u.test(msg);
   d.className = "ev" + (hot ? " hot" : "");
   const t = document.createElement("time"); t.textContent = fmtTime(ts);
   const b = document.createElement("b"); b.textContent = who + " ";

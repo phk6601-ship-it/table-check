@@ -203,6 +203,21 @@ public class GuardService extends Service {
             Overlay.MAIN.hide();
         }
 
+        // 삼성 DeX(데스크톱 모드): 창이 여러 개 떠서 차단을 피할 수 있으니 수업 중에는 막는다
+        boolean dex = dexOn();
+        if (dex != dexNow) {
+            dexNow = dex;
+            statusDirty = true;
+            if (act) event(dex ? "🖥️ DeX(데스크톱 모드) 켬" : "🖥️ DeX 끔");
+        }
+        boolean restrict = sBlockYt || sBlockAi || sBlockGame || sAllowOnly || sFocus;
+        if (act && dex && restrict && !sLock) {
+            Overlay.MAIN.show(this, "dex", "🖥️", "DeX(데스크톱 모드)를 꺼 주세요",
+                    "수업 중에는 DeX를 쓸 수 없어요.\n화면 위에서 아래로 내려 「DeX」를 누르면 바로 풀려요.", 0);
+        } else if ("dex".equals(Overlay.MAIN.key())) {
+            Overlay.MAIN.hide();
+        }
+
         // 실시간 보기 표시
         boolean live = act && sLiveNum != null && sLiveNum.equals(Store.num(this));
         CaptureService.live = live;
@@ -323,6 +338,24 @@ public class GuardService extends Service {
     }
 
     static boolean handOff() { return sNoHand; }
+
+    private boolean dexNow;
+
+    /** 삼성 DeX가 켜져 있는지 (삼성 기기가 아니면 false) */
+    private boolean dexOn() {
+        try {
+            android.content.res.Configuration c = getResources().getConfiguration();
+            Class<?> k = c.getClass();
+            int on = k.getField("SEM_DESKTOP_MODE_ENABLED").getInt(k);
+            int cur = k.getField("semDesktopModeEnabled").getInt(c);
+            if (on == cur) return true;
+        } catch (Throwable ignored) {}
+        try {
+            android.app.UiModeManager um = (android.app.UiModeManager) getSystemService(UI_MODE_SERVICE);
+            if (um != null && um.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_DESK) return true;
+        } catch (Throwable ignored) {}
+        return false;
+    }
 
     static boolean handSentRecently() {
         GuardService g = instance;
@@ -640,6 +673,7 @@ public class GuardService extends Service {
                     .put("app", curApp)
                     .put("pkg", curPkg)
                     .put("locked", sLock)
+                    .put("dex", dexNow)
                     .put("perm", perm)
                     .put("ver", Store.version(this))
                     .put("model", Build.MODEL)
