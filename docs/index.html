@@ -817,7 +817,10 @@ function renderControls(s) {
   tg("#tgHand", s.handOn, "✋ 질문 받는 중 (누르면 끄기)", "✋ 질문 받기");
   tg("#tgSub", s.submitOn, "📤 제출 받는 중 (누르면 끄기)", "📤 제출 받기");
   tg("#tgAllow", s.allowOnly, `✅ 허용 앱만 (${(s.allowApps || "").split(",").filter(Boolean).length}개)`, "✅ 허용 앱만");
-  $("#btnLinkSel").textContent = selected.size ? `선택 ${selected.size}명에게` : "선택 학생에게";
+  $("#btnLinkSel").textContent = selected.size ? `🔗 선택 ${selected.size}명에게 열기` : "선택 학생에게";
+  // 학생을 고르면 「선택 학생에게」가 파란 버튼이 되고, Enter도 그 학생들에게만 보내요
+  $("#btnLinkSel").classList.toggle("primary", selected.size > 0);
+  $("#btnLinkAll").classList.toggle("primary", selected.size === 0);
 }
 
 /* 학생 칸 */
@@ -1023,7 +1026,7 @@ async function sendLink(to) {
 }
 $("#btnLinkAll").onclick = () => sendLink("all");
 $("#btnLinkSel").onclick = () => sendLink("sel");
-$("#linkUrl").addEventListener("keydown", e => { if (e.key === "Enter") sendLink("all"); });
+$("#linkUrl").addEventListener("keydown", e => { if (e.key === "Enter") sendLink(selected.size ? "sel" : "all"); });
 $("#btnCapReq").onclick = () => { update(sref(), { captureReq: now() }); toast("화면 공유가 꺼진 태블릿에 다시 요청했어요."); };
 
 /* 메시지(경고) 보내기 */
