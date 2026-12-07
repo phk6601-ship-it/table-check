@@ -269,9 +269,6 @@ public class MainActivity extends Activity {
         addStep("⑤ 배터리 최적화 제외", "앱이 저절로 꺼지지 않게 해요. '허용'을 누르세요.",
                 new Check() { public boolean ok() { return Perm.battery(MainActivity.this); } },
                 "설정 열기", open(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri())), false);
-        addStep("⑥ (선택) AI 사이트 차단 연결", "눌러서 '연결'이 되면 좋고, 학교 태블릿에서 안 되면 건너뛰어도 돼요.\n(AI 사이트는 수업 중 화면 공유로도 막아요.)",
-                new Check() { public boolean ok() { return Perm.vpnConsented(MainActivity.this) && DnsVpnService.running; } },
-                "연결해 보기", new View.OnClickListener() { public void onClick(View v) { requestVpn(); } }, true);
     }
 
     private void addStep(String title, String desc, Check check, String btn, View.OnClickListener onClick, boolean optional) {

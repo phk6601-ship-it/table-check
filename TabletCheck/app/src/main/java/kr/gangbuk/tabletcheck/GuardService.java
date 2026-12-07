@@ -535,8 +535,9 @@ public class GuardService extends Service {
 
     private final Runnable ensureVpn = new Runnable() {
         @Override public void run() {
-            if (!DnsVpnService.running && Perm.vpnConsented(GuardService.this)) {
-                try { startService(new Intent(GuardService.this, DnsVpnService.class)); } catch (Exception ignored) {}
+            // 예전 버전에서 켜 둔 AI 사이트 차단(VPN)이 남아 있으면 끈다
+            if (DnsVpnService.running) {
+                try { startService(new Intent(GuardService.this, DnsVpnService.class).setAction(DnsVpnService.ACTION_STOP)); } catch (Exception ignored) {}
             }
         }
     };

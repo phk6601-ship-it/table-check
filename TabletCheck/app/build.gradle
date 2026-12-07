@@ -10,8 +10,8 @@ android {
         applicationId 'kr.gangbuk.tabletcheck'
         minSdk 26
         targetSdk 34
-        versionCode 23
-        versionName '2.2'
+        versionCode 24
+        versionName '2.3'
         // 갤럭시탭(ARM)용만 넣어 파일 크기 줄이기
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
     }

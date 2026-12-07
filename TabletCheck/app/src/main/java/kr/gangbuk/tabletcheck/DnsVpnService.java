@@ -68,7 +68,8 @@ public class DnsVpnService extends VpnService implements Runnable {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+        // 2.3부터 쓰지 않음: 학교 와이파이에 따라 태블릿 인터넷이 안 되는 문제가 있어서 켜지 않고 바로 끈다
+        if (true) {
             shutdown(true);
             stopSelf();
             return START_NOT_STICKY;

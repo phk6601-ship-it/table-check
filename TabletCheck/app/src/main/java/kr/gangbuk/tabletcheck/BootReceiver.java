@@ -14,8 +14,5 @@ public class BootReceiver extends BroadcastReceiver {
         } catch (Exception e) {
             Store.log(c, "❌ 자동 시작 실패: " + e.getMessage());
         }
-        if (Perm.vpnConsented(c)) {
-            try { c.startService(new Intent(c, DnsVpnService.class)); } catch (Exception ignored) {}
-        }
     }
 }
