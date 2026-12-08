@@ -339,6 +339,7 @@
     <div class="top">
       <h2 id="viewTitle"></h2>
       <span class="spacer"></span>
+      <button id="btnViewDel" class="danger">🗑 지우기</button>
       <button id="btnViewDown">⬇ 내려받기</button>
       <button id="btnViewClose" class="primary">닫기</button>
     </div>
@@ -444,7 +445,7 @@
     <ul>
       <li><b>📎 자료 보내기</b>: 이미지나 PDF(10MB까지)를 고르면 학생 태블릿에 바로 열려요. ☐로 고른 학생이 있으면 그 학생에게만 가요. 학생은 「태블릿에 저장」으로 남길 수 있어요.</li>
       <li><b>📤 제출 받기</b>를 켜면 학생 태블릿 오른쪽에 <b>📤 제출</b> 버튼이 떠요(앱의 「선생님께 과제 보내기」도 그때만 보여요). 학생은 이 버튼으로 사진 찍기·사진첩·방금 화면을 보낼 수 있어요.</li>
-      <li><b>📥 제출함</b>에서 번호별로 모아 보고, 누르면 크게 보이고, <b>전체 내려받기(zip)</b>가 돼요. 칸에도 📤 개수가 표시돼요.</li>
+      <li><b>📥 제출함</b>에서 번호별로 모아 보고, 누르면 크게 보이고, <b>전체 내려받기(zip)</b>가 돼요. 이상한 사진은 사진 오른쪽 위 <b>✕</b>나 크게 보기의 <b>🗑 지우기</b>로 지울 수 있어요. 칸에도 📤 개수가 표시돼요.</li>
       <li>제출물은 <b>7일 동안</b> 보관돼요(수업 전 화면 「📥 지난 제출물」). 보낸 자료는 그 반 다음 수업을 시작할 때 지워져요.</li>
     </ul>
     <h3>메시지(경고) 보내기</h3>
@@ -1317,10 +1318,15 @@ function renderSubs() {
     h.append(a, b); cell.appendChild(h);
     const th = document.createElement("div"); th.className = "thumbs";
     items.forEach(([id, it], i) => {
+      const wrap = document.createElement("span"); wrap.style.cssText = "position:relative;display:inline-block";
       const im = document.createElement("img"); im.src = "data:image/jpeg;base64," + it.img;
       im.title = `${it.kind || ""} ${it.ts ? fmtTime(it.ts) : ""}`;
-      im.onclick = () => openView(c, n, nm, i + 1, it);
-      th.appendChild(im);
+      im.onclick = () => openView(c, n, nm, i + 1, it, id);
+      const x = document.createElement("button");
+      x.textContent = "✕"; x.title = "이 제출물 지우기";
+      x.style.cssText = "position:absolute;top:-6px;right:-6px;width:22px;height:22px;padding:0;border-radius:50%;font-size:11px;line-height:20px;background:#fff;border:1px solid #fca5a5;color:#dc2626";
+      x.onclick = e => { e.stopPropagation(); deleteSub(c, subsView.sid, n, id, nm); };
+      wrap.append(im, x); th.appendChild(wrap);
     });
     cell.appendChild(th); grid.appendChild(cell);
   }
@@ -1331,8 +1337,8 @@ function subFileName(c, n, nm, i, it) {
   const p = x => String(x).padStart(2, "0");
   return `${GRADE}-${c}_${p(n)}_${nm}_${i}_${p(t.getMonth() + 1)}${p(t.getDate())}.jpg`;
 }
-function openView(c, n, nm, i, it) {
-  viewing = { name: subFileName(c, n, nm, i, it), img: it.img };
+function openView(c, n, nm, i, it, id) {
+  viewing = { name: subFileName(c, n, nm, i, it), img: it.img, c, n, nm, id, sid: subsView.sid };
   $("#viewTitle").textContent = `${n}번 ${nm} · ${i}번째 (${it.kind || "사진"}${it.ts ? " · " + fmtTime(it.ts) : ""})`;
   $("#viewImg").src = "data:image/jpeg;base64," + it.img;
   $("#mView").classList.remove("hidden");
@@ -1343,6 +1349,24 @@ function downloadB64(name, b64, mime = "image/jpeg") {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([arr], { type: mime })); a.download = name; a.click();
 }
 $("#btnViewDown").onclick = () => { if (viewing) downloadB64(viewing.name, viewing.img); };
+$("#btnViewDel").onclick = async () => {
+  if (!viewing) return;
+  if (await deleteSub(viewing.c, viewing.sid, viewing.n, viewing.id, viewing.nm)) $("#mView").classList.add("hidden");
+};
+async function deleteSub(c, sid, n, id, nm) {
+  if (!c || !sid || !id) return false;
+  if (!confirm(`${n}번 ${nm || ""} 학생의 제출물 하나를 지울까요?\n지우면 되돌릴 수 없어요.`)) return false;
+  try {
+    await remove(ref(db, `classes/${c}/subs/${sid}/${n}/${id}`));
+  } catch (e) { toast("지우지 못했어요: " + (e.code || e.message), 4000); return false; }
+  if (!subsView.live && subsView.data && subsView.data[n]) {
+    delete subsView.data[n][id];
+    if (!Object.keys(subsView.data[n]).length) delete subsView.data[n];
+  }
+  renderSubs();
+  toast("지웠어요.");
+  return true;
+}
 $("#btnViewClose").onclick = () => $("#mView").classList.add("hidden");
 $("#mView").onclick = e => { if (e.target.id === "mView") $("#mView").classList.add("hidden"); };
 $("#btnSubsClose").onclick = () => $("#mSubs").classList.add("hidden");
