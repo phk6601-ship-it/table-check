@@ -372,12 +372,21 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() {
             @Override public void run() {
                 String remote = null;
-                try { remote = Fb.getString(MainActivity.this, "config/pinHash"); } catch (Exception ignored) {}
+                boolean fetched = false;
+                try { remote = Fb.getString(MainActivity.this, "config/pinHash"); fetched = true; } catch (Exception ignored) {}
+                if (fetched && remote != null) Store.setPinHash(MainActivity.this, remote);
+                // 인터넷을 끄고 기본 비밀번호로 여는 걸 막기: 서버에서 못 받으면 마지막으로 받아 둔 비밀번호로 확인
+                if (remote == null) remote = Store.pinHash(MainActivity.this);
+                final boolean noPin = remote == null && Cfg.DEFAULT_PIN.isEmpty();
                 final boolean ok = remote != null
                         ? remote.equals(Store.sha256("pin|" + input))
-                        : Cfg.DEFAULT_PIN.equals(input);
+                        : !Cfg.DEFAULT_PIN.isEmpty() && Cfg.DEFAULT_PIN.equals(input);
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
+                        if (!ok && noPin) {
+                            toast("선생님 비밀번호를 확인할 수 없어요. 인터넷에 연결한 뒤 다시 해 주세요.");
+                            return;
+                        }
                         if (!ok) {
                             toast("비밀번호가 틀렸어요.");
                             GuardService g = GuardService.instance;

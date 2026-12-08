@@ -773,7 +773,15 @@ public class GuardService extends Service {
         } catch (Exception ignored) {}
     }
 
+    private void cachePin() {
+        try {
+            String h = Fb.getString(this, "config/pinHash");
+            if (h != null) Store.setPinHash(this, h);
+        } catch (Exception ignored) {}
+    }
+
     private void pushSeen() {
+        cachePin();
         try {
             JSONObject st = new JSONObject()
                     .put("uid", Store.uid(this))

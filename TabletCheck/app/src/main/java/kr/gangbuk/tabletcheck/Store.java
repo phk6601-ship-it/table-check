@@ -107,4 +107,9 @@ final class Store {
         try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; }
         catch (Exception e) { return "?"; }
     }
+
+    /** 선생님 메뉴 비밀번호(해시)를 태블릿에 받아 둔 값 — 인터넷이 끊겨도 기본 비밀번호로 열리지 않게 */
+    static String pinHash(Context c) { return p(c).getString("pinHash", null); }
+
+    static void setPinHash(Context c, String h) { if (h != null && !h.isEmpty()) p(c).edit().putString("pinHash", h).apply(); }
 }

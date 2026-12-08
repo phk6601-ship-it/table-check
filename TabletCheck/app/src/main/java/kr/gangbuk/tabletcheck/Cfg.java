@@ -17,7 +17,7 @@ final class Cfg {
     static final long STATUS_MS = 15_000;       // 수업 중 상태 보고 주기
     static final long IDLE_SEEN_MS = 5 * 60_000; // 대기 중 "켜져 있음" 보고 주기
 
-    static final String DEFAULT_PIN = "2026";   // 선생님이 비밀번호를 정하기 전 기본값
+    static final String DEFAULT_PIN = "";   // 기본 비밀번호 없음: 선생님 사이트 ⚙️ 관리에서 정한 비밀번호로만 열려요
 
     static boolean configured() {
         return !API_KEY.startsWith("__") && DB_URL.startsWith("https://");
