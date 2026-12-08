@@ -169,20 +169,22 @@ public class CaptureService extends Service {
         try {
             if (reader2 == null) reader2 = new AiSiteReader();
             String text = reader2.readText(top);
-            String ai = AiSites.match(text), game = AiSites.matchGame(text);
-            if (ai == null && game == null && bottom != null) {
-                text = reader2.readText(bottom);
+            String ai = AiSites.match(text), game = AiSites.matchGame(text), yt = AiSites.matchYoutube(text);
+            if (ai == null && game == null && yt == null && bottom != null) {
+                text = reader2.readText(bottom);   // 주소창이 아래에 있는 브라우저(삼성 인터넷 설정)
                 ai = AiSites.match(text);
                 game = AiSites.matchGame(text);
+                yt = AiSites.matchYoutube(text);
             }
-            final String fa = ai, fg = game;
-            if (fa != null || fg != null) {
+            final String fa = ai, fg = game, fy = yt;
+            if (fa != null || fg != null || fy != null) {
                 main.post(new Runnable() {
                     @Override public void run() {
                         GuardService g = GuardService.instance;
                         if (g == null) return;
                         if (fa != null) g.onAiSite(fa);
-                        else g.onGameSite(fg);
+                        else if (fg != null) g.onGameSite(fg);
+                        else g.onYoutubeSite(fy);
                     }
                 });
             }

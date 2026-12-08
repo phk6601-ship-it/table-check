@@ -32,6 +32,11 @@ final class AiSites {
 
     static String matchGame(String raw) { return matchIn(GAME_SITES, raw); }
 
+    /** 브라우저 주소창의 유튜브 주소 (youtube.com, m.youtube.com, youtu.be) */
+    static final String[] YT_SITES = { "youtube.com", "youtu.be" };
+
+    static String matchYoutube(String raw) { return matchIn(YT_SITES, raw); }
+
     private static String matchIn(String[] list, String raw) {
         if (raw == null || raw.isEmpty()) return null;
         String s = raw.toLowerCase(Locale.ROOT).replaceAll("\\s+", "").replace(',', '.');

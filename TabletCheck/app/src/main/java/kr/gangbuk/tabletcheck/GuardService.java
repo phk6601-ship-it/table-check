@@ -384,6 +384,28 @@ public class GuardService extends Service {
                 domain + " · 브라우저를 닫고 수업 화면으로 돌아가세요", 4);
     }
 
+    private long lastYtWebNote = 0;
+
+    /** CaptureService가 브라우저 주소창에서 유튜브 주소를 읽었을 때 (크롬·삼성 인터넷으로 유튜브 보기) */
+    void onYoutubeSite(String domain) {
+        if (!activeNow() || !browserFg) return;
+        long now = System.currentTimeMillis();
+        if (!sBlockYt || ytAllowed) {
+            if (now - lastYtWebNote > 60_000) { lastYtWebNote = now; event("▶ 유튜브 사이트 사용 (브라우저)"); }
+            return;
+        }
+        if (sLock) return;
+        if (now - lastBlock < 2000) return;
+        lastBlock = now;
+        try {
+            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception ignored) {}
+        event("🚫 유튜브 사이트 차단 (브라우저)");
+        Overlay.MAIN.show(this, "block", "🚫", "수업 중에는 유튜브를 볼 수 없어요",
+                "인터넷 창으로 들어가도 막혀요 · 수업 화면으로 돌아가세요", 4);
+    }
+
     /** CaptureService가 주소창에서 AI 사이트 주소를 읽었을 때 (메인 스레드에서 호출) */
     void onAiSite(String domain) {
         if (!activeNow() || !browserFg) return;
