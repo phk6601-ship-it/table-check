@@ -428,7 +428,7 @@
     </ul>
     <h3>🗓️ 새 학년 준비</h3>
     <ul>
-      <li>학년말에 관리자가 <b>⚙️ 관리 → 🗓️ 새 학년 준비</b>를 한 번 누르면 명단·태블릿 등록·기록·제출물이 모두 지워져요. 선생님 계정과 비밀번호는 남아요.</li>
+      <li>학년말에 관리자가 <b>⚙️ 관리 → 🗓️ 새 학년 준비</b>를 한 번 누르면 명단·태블릿 등록·기록·제출물이 모두 지워져요. 선생님 계정은 남아요.</li>
       <li>학생 태블릿(앱 2.2 이상)은 5분 안에 스스로 등록 화면으로 돌아가요. 새 명단을 넣고 아이들이 앱을 열어 반·번호·이름만 넣으면 돼요.</li>
       <li>⚙️ 관리 → 등록된 태블릿의 「등록 해제」를 눌러도 그 태블릿만 등록 화면으로 돌아가요.</li>
     </ul>
@@ -478,7 +478,7 @@
     <div class="admin-tabs noprint">
       <button data-at="roster" class="on">반 명단</button>
       <button data-at="teachers">선생님 관리</button>
-      <button data-at="pin">비밀번호</button>
+      <button data-at="pin" style="display:none">비밀번호</button>
       <button data-at="devices">등록된 태블릿</button>
       <button data-at="guide">설치 안내</button>
       <button data-at="year">🗓️ 새 학년 준비</button>
@@ -537,12 +537,11 @@
           <b>남는 것</b>
           <ul style="margin:6px 0 0;padding-left:20px">
             <li>선생님 계정 목록</li>
-            <li>선생님 메뉴 비밀번호</li>
             <li>학생 태블릿에 깔린 앱과 권한 설정</li>
           </ul>
         </div>
       </div>
-      <p style="margin:12px 0 6px">지우고 나면 학생 태블릿(앱 2.2 이상)이 5분 안에 스스로 알아채고 <b>등록 화면</b>으로 돌아가요. 새 학년에 <b>새 명단을 넣고</b> 아이들이 앱을 열어 반·번호·이름만 넣으면 돼요. 비밀번호도, QR도 필요 없어요.</p>
+      <p style="margin:12px 0 6px">지우고 나면 학생 태블릿(앱 2.2 이상)이 5분 안에 스스로 알아채고 <b>등록 화면</b>으로 돌아가요. 새 학년에 <b>새 명단을 넣고</b> 아이들이 앱을 열어 반·번호·이름만 넣으면 돼요. QR도 다시 찍을 필요 없어요.</p>
       <div class="form-row">
         <button id="btnYearBackup">⬇ 지우기 전에 올해 명단 내려받기 (CSV)</button>
       </div>
