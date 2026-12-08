@@ -252,7 +252,40 @@ public class GuardService extends Service {
         } else if (sFocus && linkPkg != null && !fg.isEmpty() && !fg.equals(linkPkg)
                 && !fg.equals(getPackageName()) && !IGNORE.contains(fg)) {
             focusBack();
+        } else {
+            checkSplitScreen();
         }
+    }
+
+    /** 화면 분할·팝업 창: 지금 손대고 있는 앱 말고도 화면에 떠 있는 앱 (안드로이드는 같이 '실행 중'으로 둔다) */
+    private final java.util.HashMap<String, Long> visible = new java.util.HashMap<>();
+
+    private void checkSplitScreen() {
+        String bad = null, what = null, icon = "🚫", title = null;
+        for (String pk : new java.util.ArrayList<>(visible.keySet())) {
+            if (pk.equals(fg) || pk.equals(getPackageName()) || IGNORE.contains(pk) || pk.equals(homePkg)) continue;
+            if (YT_APPS.contains(pk) && sBlockYt && !ytAllowed) {
+                bad = pk; what = "유튜브 앱 (화면 분할)"; title = "수업 중에는 유튜브를 볼 수 없어요";
+            } else if (isAiApp(pk) && sBlockAi) {
+                bad = pk; what = "AI 앱 (화면 분할: " + Store.label(this, pk) + ")"; icon = "🤖"; title = "AI 앱은 선생님이 허용할 때만 쓸 수 있어요";
+            } else if (sBlockGame && isGame(pk)) {
+                bad = pk; what = "게임 (화면 분할: " + Store.label(this, pk) + ")"; icon = "🎮"; title = "수업 중에는 게임을 할 수 없어요";
+            } else if (sAllowOnly && !allowedNow(pk) && !browsers.contains(pk)) {
+                bad = pk; what = "허용하지 않은 앱 (화면 분할: " + Store.label(this, pk) + ")"; icon = "✅"; title = "지금은 선생님이 허용한 앱만 쓸 수 있어요";
+            }
+            if (bad != null) break;
+        }
+        if (bad == null) return;
+        long now = System.currentTimeMillis();
+        if (now - lastBlock < 2000) return;
+        lastBlock = now;
+        visible.remove(bad);   // 홈으로 보내면 화면 분할이 닫혀요. 다시 열면 다시 잡혀요
+        try {
+            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception ignored) {}
+        event("🚫 " + what + " 차단");
+        Overlay.MAIN.show(this, "block", icon, title, "화면 분할이나 팝업 창으로 열어도 막혀요", 4);
     }
 
     @SuppressWarnings("deprecation")
@@ -265,7 +298,14 @@ public class GuardService extends Service {
         String top = null;
         while (ev.hasNextEvent()) {
             ev.getNextEvent(e);
-            if (e.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND) top = e.getPackageName();
+            int t = e.getEventType();
+            String pk = e.getPackageName();
+            if (t == UsageEvents.Event.MOVE_TO_FOREGROUND) {
+                top = pk;
+                if (pk != null) visible.put(pk, e.getTimeStamp());
+            } else if (t == UsageEvents.Event.MOVE_TO_BACKGROUND || t == 23 /* ACTIVITY_STOPPED */) {
+                if (pk != null) visible.remove(pk);
+            }
         }
         if (top == null || IGNORE.contains(top) || top.equals(fg)) return;
         fg = top;
