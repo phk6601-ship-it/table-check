@@ -137,6 +137,38 @@ public class CaptureService extends Service {
 
     private Bitmap currentBitmap() { return region(0, ch); }
 
+    /**
+     * 학생이 태블릿을 세로·가로로 돌리면 화면 크기를 다시 맞춘다.
+     * (처음 크기 그대로 두면 돌린 화면이 작게 들어가고 양옆이 까맣게 보여요)
+     */
+    private void checkRotation() {
+        if (vd == null || mp == null) return;
+        try {
+            DisplayMetrics dm = new DisplayMetrics();
+            ((WindowManager) getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(dm);
+            boolean landNow = dm.widthPixels >= dm.heightPixels;
+            if (landNow == (cw >= ch)) return;
+            float sc = Math.min(1f, (float) CAP_LONG / Math.max(dm.widthPixels, dm.heightPixels));
+            int nw = Math.max(2, Math.round(dm.widthPixels * sc)) & ~1;
+            int nh = Math.max(2, Math.round(dm.heightPixels * sc)) & ~1;
+            int dpi = Math.max(80, Math.round(dm.densityDpi * sc));
+            ImageReader nr = ImageReader.newInstance(nw, nh, PixelFormat.RGBA_8888, 2);
+            nr.setOnImageAvailableListener(new ImageReader.OnImageAvailableListener() {
+                @Override public void onImageAvailable(ImageReader r) { grab(r); }
+            }, bg);
+            ImageReader old = reader;
+            synchronized (lock) {
+                cw = nw; ch = nh;
+                hasFrame = false;
+            }
+            vd.resize(nw, nh, dpi);
+            vd.setSurface(nr.getSurface());
+            reader = nr;
+            if (old != null) try { old.close(); } catch (Exception ignored) {}
+            lastThumbHash = 0;
+        } catch (Exception ignored) {}
+    }
+
     /** 최근 화면 중 y0~y1 줄만 비트맵으로 */
     private Bitmap region(int y0, int y1) {
         synchronized (lock) {
@@ -225,6 +257,7 @@ public class CaptureService extends Service {
         @Override public void run() {
             long started = SystemClock.uptimeMillis();
             try {
+                checkRotation();
                 if (GuardService.activeNow() && Store.registered(CaptureService.this)) {
                     checkAiSite();
                     long nowT = System.currentTimeMillis();
