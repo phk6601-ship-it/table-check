@@ -134,7 +134,8 @@ public class GuardService extends Service {
                 if (ri.activityInfo != null) browsers.add(ri.activityInfo.packageName);
             }
         } catch (Exception ignored) {}
-        lastQuery = System.currentTimeMillis() - 10_000;
+        // 앱이 켜지기 전에 이미 열려 있던 앱(예: 미리 켜 둔 유튜브 숏츠)도 알아채도록 6시간 전 기록부터 읽어요
+        lastQuery = System.currentTimeMillis() - 6L * 3600_000L;
         running = true;
         instance = this;
         Store.log(this, "✅ 관리 서비스 시작");
