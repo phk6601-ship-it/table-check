@@ -135,7 +135,9 @@ public class GuardService extends Service {
             }
         } catch (Exception ignored) {}
         // 앱이 켜지기 전에 이미 열려 있던 앱(예: 미리 켜 둔 유튜브 숏츠)도 알아채도록 6시간 전 기록부터 읽어요
-        lastQuery = System.currentTimeMillis() - 6L * 3600_000L;
+        // 수업 전에 열어 둔 앱도 잡도록 6시간 전부터 읽되, 태블릿을 다시 켠 시각보다 앞의 기록은 쓰지 않는다
+        long nowMs = System.currentTimeMillis();
+        lastQuery = Math.max(nowMs - 6L * 3600_000L, nowMs - android.os.SystemClock.elapsedRealtime());
         running = true;
         instance = this;
         Store.log(this, "✅ 관리 서비스 시작");
@@ -156,6 +158,8 @@ public class GuardService extends Service {
         Overlay.MAIN.hide();
         Overlay.CHIP.hide();
         Overlay.WARN.hide();
+        Overlay.DIM.hide();
+        setMuted(false);
         if (running) Store.log(this, "⛔ 관리 서비스 멈춤");
         running = false;
         instance = null;
@@ -269,23 +273,43 @@ public class GuardService extends Service {
     private final java.util.HashMap<String, Long> stoppedAt = new java.util.HashMap<>();
     private long fgTs = 0;
 
-    private static long ts(java.util.HashMap<String, Long> m, String pk) {
-        Long v = m.get(pk);
+    // 기록은 화면(액티비티)마다 따로 둔다: 키 = "앱/화면". 한 앱 안에서 화면이 바뀌어도 헷갈리지 않게
+    private static long ts(java.util.HashMap<String, Long> m, String key) {
+        Long v = m.get(key);
         return v == null ? 0 : v;
+    }
+
+    private java.util.List<String> keysOf(String pk) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String pre = pk + "/";
+        for (String k : resumedAt.keySet()) if (k.startsWith(pre)) out.add(k);
+        return out;
     }
 
     /** 화면 분할·팝업 창처럼 지금도 움직이고 있는 앱 */
     private boolean onScreen(String pk) {
-        long r = ts(resumedAt, pk);
-        return r > 0 && r > ts(pausedAt, pk) && r > ts(stoppedAt, pk);
+        for (String k : keysOf(pk)) {
+            long r = ts(resumedAt, k);
+            if (r > ts(pausedAt, k) && r > ts(stoppedAt, k)) return true;
+        }
+        return false;
     }
 
     /** 작은 창(PIP): 멈춤(pause)만 되고 닫힘(stop)은 안 된 채 1초 넘게 화면에 남아 있는 앱 */
     private boolean pipLike(String pk) {
         if (Build.VERSION.SDK_INT < 29) return false;   // 옛 안드로이드는 '닫힘' 기록이 없다
-        long p = ts(pausedAt, pk);
-        return p > 0 && p >= ts(resumedAt, pk) && p > ts(stoppedAt, pk)
-                && System.currentTimeMillis() - p > 1200;
+        long now = System.currentTimeMillis();
+        for (String k : keysOf(pk)) {
+            long p = ts(pausedAt, k);
+            if (p > 0 && p >= ts(resumedAt, k) && p > ts(stoppedAt, k) && now - p > 1200) return true;
+        }
+        return false;
+    }
+
+    /** 아직 닫히지 않은 화면이 하나라도 있는 앱 */
+    private boolean alive(String pk) {
+        for (String k : keysOf(pk)) if (ts(resumedAt, k) > ts(stoppedAt, k)) return true;
+        return false;
     }
 
     private long ytFloatSince = 0, lastYtHome = 0;
@@ -295,30 +319,58 @@ public class GuardService extends Service {
         String yt = null;
         if (blockNow) {
             for (String pk : YT_APPS) {
-                if (pk.equals(fg)) continue;
-                if (onScreen(pk) || pipLike(pk)) { yt = pk; break; }
+                // 지금 손대고 있는 앱이 유튜브여도(팝업 창을 눌렀을 때) 덮개를 유지한다
+                if (!alive(pk)) continue;   // 닫힌 창
+                if (pk.equals(fg) && ytFloatSince == 0) continue;     // 처음 연 전체 화면 유튜브는 block()이 맡는다
+                if (pk.equals(fg) || onScreen(pk) || pipLike(pk)) { yt = pk; break; }
             }
         }
         if (yt == null) {
-            ytFloatSince = 0;
-            Overlay.WARN.hide();
+            if (ytFloatSince != 0) {
+                ytFloatSince = 0;
+                Overlay.DIM.hide();
+                setMuted(false);
+            }
             return;
         }
         long now = System.currentTimeMillis();
         if (ytFloatSince == 0) {
             ytFloatSince = now;
-            event("🚫 유튜브 앱 (작은 창·화면 분할) 차단");
-        }
-        pauseMedia();
-        // 화면 분할은 홈으로 보내면 닫힌다 (영상을 먼저 멈췄으니 작은 창으로 바뀌지 않는다)
-        if (onScreen(yt) && now - lastYtHome > 4000) {
+            event("🚫 유튜브 앱 (팝업·작은 창·화면 분할) 차단");
+            pauseMedia();
+            // 화면 분할은 홈으로 보내면 닫힌다 (영상을 먼저 멈췄으니 작은 창으로 바뀌지 않는다)
+            if (onScreen(yt)) {
+                main.postDelayed(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        } catch (Exception ignored) {}
+                    }
+                }, 400);
+            }
+        } else if (now - lastYtHome > 1000) {
             lastYtHome = now;
-            try {
-                startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            } catch (Exception ignored) {}
+            pauseMedia();
         }
-        Overlay.WARN.chipAt(this, "🚫 유튜브 작은 창을 닫아 주세요 · 수업 중에는 볼 수 없어요", 0xF2DC2626, 160);
+        // 쇼츠·광고는 일시정지를 무시하고, 팝업 창은 홈으로 보내도 안 닫힌다 → 소리를 끄고 화면을 덮는다
+        setMuted(true);
+        Overlay.DIM.dim(this, "yt", "🚫 유튜브 창을 닫아 주세요",
+                "수업 중에는 유튜브를 볼 수 없어요.\n유튜브 창 맨 위 가운데 막대를 누른 뒤 ✕를 누르면 닫혀요.\n닫으면 화면이 다시 밝아지고 소리도 돌아와요.");
+    }
+
+    private boolean ytMuted = false;
+
+    /** 미디어 소리 끄기/되돌리기 (볼륨 값은 그대로 두고 음소거만) */
+    private void setMuted(boolean on) {
+        if (on == ytMuted) return;
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am == null) return;
+            am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                    on ? android.media.AudioManager.ADJUST_MUTE : android.media.AudioManager.ADJUST_UNMUTE, 0);
+            ytMuted = on;
+        } catch (Exception ignored) {}
     }
 
     /** 재생 중인 영상·소리를 멈춘다 (리모컨의 '일시정지' 버튼과 같다. 권한이 필요 없다) */
@@ -335,7 +387,9 @@ public class GuardService extends Service {
 
     private void checkSplitScreen() {
         String bad = null, what = null, icon = "🚫", title = null;
-        for (String pk : new java.util.ArrayList<>(resumedAt.keySet())) {
+        java.util.Set<String> pkgs = new java.util.HashSet<>();
+        for (String k : resumedAt.keySet()) pkgs.add(k.substring(0, k.indexOf('/')));
+        for (String pk : pkgs) {
             if (!onScreen(pk)) continue;
             if (pk.equals(fg) || pk.equals(getPackageName()) || IGNORE.contains(pk) || pk.equals(homePkg)) continue;
             if (YT_APPS.contains(pk)) {
@@ -353,7 +407,7 @@ public class GuardService extends Service {
         long now = System.currentTimeMillis();
         if (now - lastBlock < 2000) return;
         lastBlock = now;
-        stoppedAt.put(bad, now);   // 홈으로 보내면 화면 분할이 닫혀요. 다시 열면 다시 잡혀요
+        for (String k : keysOf(bad)) stoppedAt.put(k, now);   // 홈으로 보내면 화면 분할이 닫혀요. 다시 열면 다시 잡혀요
         try {
             startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -380,21 +434,22 @@ public class GuardService extends Service {
             String pk = e.getPackageName();
             if (pk == null) continue;
             long ts = e.getTimeStamp();
+            String key = pk + "/" + e.getClassName();
             if (t == UsageEvents.Event.MOVE_TO_FOREGROUND) {
-                Long r = resumedAt.get(pk);
-                if (r == null || ts > r) resumedAt.put(pk, ts);
+                Long r = resumedAt.get(key);
+                if (r == null || ts > r) resumedAt.put(key, ts);
                 // 키보드·권한 창처럼 무시하는 화면이 뒤에 와도 그 앞의 진짜 앱을 놓치지 않는다
                 if (!IGNORE.contains(pk) && ts > topTs) { topTs = ts; top = pk; }
             } else if (t == UsageEvents.Event.MOVE_TO_BACKGROUND) {   // 멈춤(pause): 작은 창이면 여기서 멈춘다
-                Long pa = pausedAt.get(pk);
-                if (pa == null || ts > pa) pausedAt.put(pk, ts);
+                Long pa = pausedAt.get(key);
+                if (pa == null || ts > pa) pausedAt.put(key, ts);
                 if (Build.VERSION.SDK_INT < 29) {
-                    Long st = stoppedAt.get(pk);
-                    if (st == null || ts > st) stoppedAt.put(pk, ts);
+                    Long st = stoppedAt.get(key);
+                    if (st == null || ts > st) stoppedAt.put(key, ts);
                 }
             } else if (t == 23 /* ACTIVITY_STOPPED */ || t == 24 /* ACTIVITY_DESTROYED */) {
-                Long st = stoppedAt.get(pk);
-                if (st == null || ts > st) stoppedAt.put(pk, ts);
+                Long st = stoppedAt.get(key);
+                if (st == null || ts > st) stoppedAt.put(key, ts);
             }
         }
         if (top == null) return;
@@ -829,6 +884,9 @@ public class GuardService extends Service {
                 Overlay.HAND.hide();
                 Overlay.SEND.hide();
                 Overlay.WARN.hide();
+                Overlay.DIM.hide();
+                setMuted(false);
+                ytFloatSince = 0;
                 linkPkg = null;
                 ytAllowed = false;
                 stopService(new Intent(GuardService.this, CaptureService.class));

@@ -24,6 +24,7 @@ final class Overlay {
     static final Overlay HAND = new Overlay();
     static final Overlay SEND = new Overlay();
     static final Overlay WARN = new Overlay();
+    static final Overlay DIM = new Overlay();
 
     private static final Handler H = new Handler(Looper.getMainLooper());
     private View view;
@@ -80,6 +81,44 @@ final class Overlay {
             H.post(tick);
         }
         return true;
+    }
+
+    /**
+     * 화면 전체를 어둡게 덮지만 터치는 아래로 통과시킨다.
+     * (팝업 창으로 띄운 유튜브는 앱이 닫을 수 없으니, 보이지 않게 덮고 학생이 직접 ✕로 닫게 한다.
+     *  안드로이드는 불투명도 0.8이 넘는 덮개는 터치를 막아 버리므로 0.8 아래로 둔다.)
+     */
+    boolean dim(Context ctx, String key, String title, String sub) {
+        String k = "dim:" + key;
+        if (view != null && k.equals(this.key)) return true;
+        hide();
+        Context app = ctx.getApplicationContext();
+        wm = (WindowManager) app.getSystemService(Context.WINDOW_SERVICE);
+        LinearLayout box = new LinearLayout(app);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+        box.setBackgroundColor(0xFF000000);
+        box.setPadding(40, 90, 40, 0);
+        box.addView(tv(app, title, 30, 0xFFFFFFFF, true));
+        box.addView(tv(app, sub, 19, 0xFFFDE68A, false));
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                        | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                PixelFormat.TRANSLUCENT);
+        lp.alpha = 0.78f;
+        try {
+            wm.addView(box, lp);
+            view = box;
+            this.key = k;
+            return true;
+        } catch (Exception e) {
+            view = null;
+            return false;
+        }
     }
 
     boolean chip(Context ctx, String text) { return chipAt(ctx, text, 0xE6DC2626, 70); }
