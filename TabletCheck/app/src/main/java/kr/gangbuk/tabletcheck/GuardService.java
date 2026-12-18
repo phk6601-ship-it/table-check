@@ -259,11 +259,19 @@ public class GuardService extends Service {
     }
 
     /** 화면 분할·팝업 창: 지금 손대고 있는 앱 말고도 화면에 떠 있는 앱 (안드로이드는 같이 '실행 중'으로 둔다) */
-    private final java.util.HashMap<String, Long> visible = new java.util.HashMap<>();
+    private final java.util.HashMap<String, Long> resumedAt = new java.util.HashMap<>();
+    private final java.util.HashMap<String, Long> stoppedAt = new java.util.HashMap<>();
+    private long fgTs = 0;
+
+    private boolean onScreen(String pk) {
+        Long r = resumedAt.get(pk), s = stoppedAt.get(pk);
+        return r != null && (s == null || r > s);
+    }
 
     private void checkSplitScreen() {
         String bad = null, what = null, icon = "🚫", title = null;
-        for (String pk : new java.util.ArrayList<>(visible.keySet())) {
+        for (String pk : new java.util.ArrayList<>(resumedAt.keySet())) {
+            if (!onScreen(pk)) continue;
             if (pk.equals(fg) || pk.equals(getPackageName()) || IGNORE.contains(pk) || pk.equals(homePkg)) continue;
             if (YT_APPS.contains(pk) && sBlockYt && !ytAllowed) {
                 bad = pk; what = "유튜브 앱 (화면 분할)"; title = "수업 중에는 유튜브를 볼 수 없어요";
@@ -280,7 +288,7 @@ public class GuardService extends Service {
         long now = System.currentTimeMillis();
         if (now - lastBlock < 2000) return;
         lastBlock = now;
-        visible.remove(bad);   // 홈으로 보내면 화면 분할이 닫혀요. 다시 열면 다시 잡혀요
+        stoppedAt.put(bad, now);   // 홈으로 보내면 화면 분할이 닫혀요. 다시 열면 다시 잡혀요
         try {
             startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -293,22 +301,33 @@ public class GuardService extends Service {
     private void detectForeground() {
         if (usm == null) return;
         long now = System.currentTimeMillis();
-        UsageEvents ev = usm.queryEvents(lastQuery, now);
+        // 안드로이드는 앱 전환 기록을 조금 늦게(앞선 시각으로) 적어 넣을 때가 있다.
+        // 지난번 조회 시각부터만 읽으면 늦게 들어온 기록(예: 유튜브 열기)을 영영 놓치므로
+        // 5초를 겹쳐 다시 읽고, 기록 시각으로 이미 본 것을 거른다.
+        UsageEvents ev = usm.queryEvents(lastQuery - 5000, now);
         lastQuery = now;
         UsageEvents.Event e = new UsageEvents.Event();
         String top = null;
+        long topTs = fgTs;
         while (ev.hasNextEvent()) {
             ev.getNextEvent(e);
             int t = e.getEventType();
             String pk = e.getPackageName();
+            if (pk == null) continue;
+            long ts = e.getTimeStamp();
             if (t == UsageEvents.Event.MOVE_TO_FOREGROUND) {
-                top = pk;
-                if (pk != null) visible.put(pk, e.getTimeStamp());
+                Long r = resumedAt.get(pk);
+                if (r == null || ts > r) resumedAt.put(pk, ts);
+                // 키보드·권한 창처럼 무시하는 화면이 뒤에 와도 그 앞의 진짜 앱을 놓치지 않는다
+                if (!IGNORE.contains(pk) && ts > topTs) { topTs = ts; top = pk; }
             } else if (t == UsageEvents.Event.MOVE_TO_BACKGROUND || t == 23 /* ACTIVITY_STOPPED */) {
-                if (pk != null) visible.remove(pk);
+                Long st = stoppedAt.get(pk);
+                if (st == null || ts > st) stoppedAt.put(pk, ts);
             }
         }
-        if (top == null || IGNORE.contains(top) || top.equals(fg)) return;
+        if (top == null) return;
+        fgTs = topTs;
+        if (top.equals(fg)) return;
         fg = top;
         browserFg = browsers.contains(top);
         String label = top.equals(homePkg) ? "홈 화면" : Store.label(this, top);
