@@ -23,6 +23,7 @@ final class Overlay {
     static final Overlay CHIP = new Overlay();
     static final Overlay HAND = new Overlay();
     static final Overlay SEND = new Overlay();
+    static final Overlay WARN = new Overlay();
 
     private static final Handler H = new Handler(Looper.getMainLooper());
     private View view;
@@ -81,7 +82,10 @@ final class Overlay {
         return true;
     }
 
-    boolean chip(Context ctx, String text) {
+    boolean chip(Context ctx, String text) { return chipAt(ctx, text, 0xE6DC2626, 70); }
+
+    /** 화면 위쪽(y px)에 뜨는 작은 안내. 터치를 막지 않는다 */
+    boolean chipAt(Context ctx, String text, int color, int y) {
         String k = "chip:" + text;
         if (view != null && k.equals(key)) return true;
         hide();
@@ -89,7 +93,7 @@ final class Overlay {
         wm = (WindowManager) app.getSystemService(Context.WINDOW_SERVICE);
         TextView t = tv(app, text, 15, 0xFFFFFFFF, true);
         GradientDrawable g = new GradientDrawable();
-        g.setColor(0xE6DC2626);
+        g.setColor(color);
         g.setCornerRadius(60);
         t.setBackground(g);
         t.setPadding(36, 14, 36, 14);
@@ -101,7 +105,7 @@ final class Overlay {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        lp.y = 70;
+        lp.y = y;
         try {
             wm.addView(t, lp);
             view = t;

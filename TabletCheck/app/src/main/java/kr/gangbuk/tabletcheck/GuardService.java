@@ -155,6 +155,7 @@ public class GuardService extends Service {
         if (net != null) net.shutdownNow();
         Overlay.MAIN.hide();
         Overlay.CHIP.hide();
+        Overlay.WARN.hide();
         if (running) Store.log(this, "⛔ 관리 서비스 멈춤");
         running = false;
         instance = null;
@@ -240,12 +241,16 @@ public class GuardService extends Service {
             Overlay.SEND.hide();
         }
 
-        if (!act || sLock) return;
+        if (!act || sLock) {
+            checkYtFloating(false);
+            return;
+        }
+        checkYtFloating(sBlockYt && !ytAllowed);
 
         if (sAllowOnly && !allowedNow(fg)) {
             block("허용하지 않은 앱(" + Store.label(this, fg) + ")", "✅", "지금은 선생님이 허용한 앱만 쓸 수 있어요");
         } else if (YT_APPS.contains(fg) && sBlockYt && !ytAllowed) {
-            block("유튜브 앱", "🚫", "수업 중에는 유튜브를 볼 수 없어요");
+            block("유튜브 앱", "🚫", "수업 중에는 유튜브를 볼 수 없어요", true);
         } else if (isAiApp(fg) && sBlockAi) {
             block("AI 앱(" + Store.label(this, fg) + ")", "🤖", "AI 앱은 선생님이 허용할 때만 쓸 수 있어요");
         } else if (sBlockGame && isGame(fg)) {
@@ -260,12 +265,72 @@ public class GuardService extends Service {
 
     /** 화면 분할·팝업 창: 지금 손대고 있는 앱 말고도 화면에 떠 있는 앱 (안드로이드는 같이 '실행 중'으로 둔다) */
     private final java.util.HashMap<String, Long> resumedAt = new java.util.HashMap<>();
+    private final java.util.HashMap<String, Long> pausedAt = new java.util.HashMap<>();
     private final java.util.HashMap<String, Long> stoppedAt = new java.util.HashMap<>();
     private long fgTs = 0;
 
+    private static long ts(java.util.HashMap<String, Long> m, String pk) {
+        Long v = m.get(pk);
+        return v == null ? 0 : v;
+    }
+
+    /** 화면 분할·팝업 창처럼 지금도 움직이고 있는 앱 */
     private boolean onScreen(String pk) {
-        Long r = resumedAt.get(pk), s = stoppedAt.get(pk);
-        return r != null && (s == null || r > s);
+        long r = ts(resumedAt, pk);
+        return r > 0 && r > ts(pausedAt, pk) && r > ts(stoppedAt, pk);
+    }
+
+    /** 작은 창(PIP): 멈춤(pause)만 되고 닫힘(stop)은 안 된 채 1초 넘게 화면에 남아 있는 앱 */
+    private boolean pipLike(String pk) {
+        if (Build.VERSION.SDK_INT < 29) return false;   // 옛 안드로이드는 '닫힘' 기록이 없다
+        long p = ts(pausedAt, pk);
+        return p > 0 && p >= ts(resumedAt, pk) && p > ts(stoppedAt, pk)
+                && System.currentTimeMillis() - p > 1200;
+    }
+
+    private long ytFloatSince = 0, lastYtHome = 0;
+
+    /** 유튜브가 작은 창(PIP)이나 팝업·화면 분할로 떠 있으면: 영상을 멈추고, 닫으라고 알린다 */
+    private void checkYtFloating(boolean blockNow) {
+        String yt = null;
+        if (blockNow) {
+            for (String pk : YT_APPS) {
+                if (pk.equals(fg)) continue;
+                if (onScreen(pk) || pipLike(pk)) { yt = pk; break; }
+            }
+        }
+        if (yt == null) {
+            ytFloatSince = 0;
+            Overlay.WARN.hide();
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (ytFloatSince == 0) {
+            ytFloatSince = now;
+            event("🚫 유튜브 앱 (작은 창·화면 분할) 차단");
+        }
+        pauseMedia();
+        // 화면 분할은 홈으로 보내면 닫힌다 (영상을 먼저 멈췄으니 작은 창으로 바뀌지 않는다)
+        if (onScreen(yt) && now - lastYtHome > 4000) {
+            lastYtHome = now;
+            try {
+                startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception ignored) {}
+        }
+        Overlay.WARN.chipAt(this, "🚫 유튜브 작은 창을 닫아 주세요 · 수업 중에는 볼 수 없어요", 0xF2DC2626, 160);
+    }
+
+    /** 재생 중인 영상·소리를 멈춘다 (리모컨의 '일시정지' 버튼과 같다. 권한이 필요 없다) */
+    private void pauseMedia() {
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am == null || !am.isMusicActive()) return;
+            am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN,
+                    android.view.KeyEvent.KEYCODE_MEDIA_PAUSE));
+            am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP,
+                    android.view.KeyEvent.KEYCODE_MEDIA_PAUSE));
+        } catch (Exception ignored) {}
     }
 
     private void checkSplitScreen() {
@@ -273,8 +338,8 @@ public class GuardService extends Service {
         for (String pk : new java.util.ArrayList<>(resumedAt.keySet())) {
             if (!onScreen(pk)) continue;
             if (pk.equals(fg) || pk.equals(getPackageName()) || IGNORE.contains(pk) || pk.equals(homePkg)) continue;
-            if (YT_APPS.contains(pk) && sBlockYt && !ytAllowed) {
-                bad = pk; what = "유튜브 앱 (화면 분할)"; title = "수업 중에는 유튜브를 볼 수 없어요";
+            if (YT_APPS.contains(pk)) {
+                continue;   // 유튜브는 checkYtFloating()이 맡는다 (작은 창까지)
             } else if (isAiApp(pk) && sBlockAi) {
                 bad = pk; what = "AI 앱 (화면 분할: " + Store.label(this, pk) + ")"; icon = "🤖"; title = "AI 앱은 선생님이 허용할 때만 쓸 수 있어요";
             } else if (sBlockGame && isGame(pk)) {
@@ -320,7 +385,14 @@ public class GuardService extends Service {
                 if (r == null || ts > r) resumedAt.put(pk, ts);
                 // 키보드·권한 창처럼 무시하는 화면이 뒤에 와도 그 앞의 진짜 앱을 놓치지 않는다
                 if (!IGNORE.contains(pk) && ts > topTs) { topTs = ts; top = pk; }
-            } else if (t == UsageEvents.Event.MOVE_TO_BACKGROUND || t == 23 /* ACTIVITY_STOPPED */) {
+            } else if (t == UsageEvents.Event.MOVE_TO_BACKGROUND) {   // 멈춤(pause): 작은 창이면 여기서 멈춘다
+                Long pa = pausedAt.get(pk);
+                if (pa == null || ts > pa) pausedAt.put(pk, ts);
+                if (Build.VERSION.SDK_INT < 29) {
+                    Long st = stoppedAt.get(pk);
+                    if (st == null || ts > st) stoppedAt.put(pk, ts);
+                }
+            } else if (t == 23 /* ACTIVITY_STOPPED */ || t == 24 /* ACTIVITY_DESTROYED */) {
                 Long st = stoppedAt.get(pk);
                 if (st == null || ts > st) stoppedAt.put(pk, ts);
             }
@@ -496,7 +568,10 @@ public class GuardService extends Service {
         return ai;
     }
 
-    private void block(String what, String icon, String title) {
+    private void block(String what, String icon, String title) { block(what, icon, title, false); }
+
+    /** pauseFirst: 영상을 먼저 멈추고 화면을 바꾼다. 재생 중에 화면을 바꾸면 유튜브가 작은 창(PIP)으로 바뀌기 때문 */
+    private void block(String what, String icon, String title, boolean pauseFirst) {
         long now = System.currentTimeMillis();
         if (now - lastBlock < 2000) return;
         lastBlock = now;
@@ -511,14 +586,24 @@ public class GuardService extends Service {
         }
         if (back == null) back = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
         back.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            startActivity(back);
-        } catch (Exception e) {
-            try {
-                startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                backTo = null;
-            } catch (Exception ignored) {}
+        final Intent go = back;
+        Runnable launch = new Runnable() {
+            @Override public void run() {
+                try {
+                    startActivity(go);
+                } catch (Exception e) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    } catch (Exception ignored) {}
+                }
+            }
+        };
+        if (pauseFirst) {
+            pauseMedia();
+            main.postDelayed(launch, 500);
+        } else {
+            launch.run();
         }
         String where = backTo != null ? Store.label(this, backTo) : "홈 화면";
         event("🚫 " + what + " 차단");
@@ -743,6 +828,7 @@ public class GuardService extends Service {
                 Overlay.CHIP.hide();
                 Overlay.HAND.hide();
                 Overlay.SEND.hide();
+                Overlay.WARN.hide();
                 linkPkg = null;
                 ytAllowed = false;
                 stopService(new Intent(GuardService.this, CaptureService.class));
