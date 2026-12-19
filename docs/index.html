@@ -86,6 +86,43 @@
       radial-gradient(50% 45% at 16% 84%, rgba(255, 214, 170, 0.25), transparent 70%);
   }
 
+  /* Inline SVG Icons & Status Dots */
+  .ic {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.95;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    display: inline-block;
+    vertical-align: -2px;
+  }
+  .ic-lg { width: 18px; height: 18px; }
+  .ic-sm { width: 13px; height: 13px; }
+  .live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green-dot);
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.26);
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .tab.on .live-dot {
+    background: #86efac;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.28);
+  }
+  .sum-item { display: inline-flex; align-items: center; gap: 6px; }
+  .sum-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .sum-dot.ok { background: var(--green-dot); box-shadow: 0 0 0 3px var(--green-soft); }
+  .sum-dot.warn { background: var(--orange-dot); box-shadow: 0 0 0 3px var(--orange-soft); }
+  .sum-dot.bad { background: var(--red-solid); box-shadow: 0 0 0 3px var(--red-soft); }
+  .sum-dot.none { background: var(--gray); box-shadow: 0 0 0 3px rgba(140, 150, 168, 0.18); }
+  .status-inline { display: inline-flex; align-items: center; gap: 7px; }
+  .sheet h2 { display: inline-flex; align-items: center; gap: 8px; }
+
   /* Tactile Liquid Glass Buttons */
   button {
     white-space: nowrap;
@@ -99,6 +136,10 @@
     box-shadow: var(--specular-top), 0 2px 6px -2px rgba(15, 23, 42, 0.08);
     border-radius: 999px;
     padding: 8px 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     transition: background-color 160ms var(--ease-spring), border-color 160ms var(--ease-spring), color 160ms var(--ease-spring), transform 140ms var(--ease-spring), box-shadow 180ms var(--ease-spring);
   }
   button:hover:not(:disabled) {
@@ -272,7 +313,7 @@
     background: linear-gradient(180deg, #339aff 0%, #006ae0 100%);
     color: #fff;
   }
-  .tab small { font-weight: 600; margin-left: 4px; opacity: .92; font-size: 12px; }
+  .tab small { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; margin-left: 4px; opacity: .92; font-size: 12px; }
   .spacer { flex: 1; }
   .me { color: var(--sub); font-size: 13.5px; font-weight: 600; padding: 0 4px; }
 
@@ -351,6 +392,7 @@
   .timer {
     display: inline-flex;
     align-items: center;
+    gap: 7px;
     font-weight: 800;
     font-size: 15.5px;
     letter-spacing: -0.02em;
@@ -417,6 +459,9 @@
   .linkbox input:focus { box-shadow: none; background: transparent; }
 
   .tips {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     font-size: 13px;
     color: var(--sub);
     line-height: 1.6;
@@ -510,7 +555,8 @@
   .ok .dot { background: var(--green-dot); box-shadow: 0 0 0 3px var(--green-soft); }
   .warn .dot { background: var(--orange-dot); box-shadow: 0 0 0 3px var(--orange-soft); }
   .bad .dot { background: var(--red-solid); box-shadow: 0 0 0 3px var(--red-soft); }
-  .card .app { font-size: 12.5px; color: var(--sub); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .app { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--sub); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .app span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
   .badge {
     font-size: 11.5px;
@@ -548,6 +594,9 @@
     top: 13px;
     right: 13px;
     z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     background: rgba(245, 158, 11, 0.92);
     color: #fff;
     font-weight: 800;
@@ -703,7 +752,7 @@
   .subcell .sh { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; margin-bottom: 6px; }
   .subcell .thumbs { display: flex; gap: 5px; flex-wrap: wrap; }
   .subcell img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; cursor: zoom-in; border: 1px solid var(--line); }
-  .subbadge { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: rgba(20, 184, 166, 0.15); border: 1px solid rgba(20, 184, 166, 0.35); color: #0f766e; }
+  .subbadge { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: rgba(20, 184, 166, 0.15); border: 1px solid rgba(20, 184, 166, 0.35); color: #0f766e; }
   .viewimg { width: 100%; max-height: 76vh; object-fit: contain; background: #0f172a; border-radius: 16px; display: block; }
 
   #toast {
@@ -789,9 +838,9 @@
     <div class="tabs" id="tabs"></div>
     <span class="spacer"></span>
     <span class="me" id="meName"></span>
-    <button id="btnSound" title="알림 소리: 누를 때마다 바뀌어요">🔔 소리: 중요한 것만</button>
-    <button id="btnHelp">❓ 사용법</button>
-    <button id="btnAdmin" class="hidden">⚙️ 관리</button>
+    <button id="btnSound" title="알림 소리: 누를 때마다 바뀌어요"><svg class="ic" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span>소리: 중요한 것만</span></button>
+    <button id="btnHelp"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.2a2.5 2.5 0 0 1 4.8.9c0 1.7-2.3 2.2-2.3 3.4"></path><circle cx="12" cy="17" r="0.6" fill="currentColor"></circle></svg><span>사용법</span></button>
+    <button id="btnAdmin" class="hidden"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg><span>관리</span></button>
     <button id="btnLogout" class="ghost">로그아웃</button>
   </header>
 
@@ -804,12 +853,12 @@
           <div class="muted">「수업 시작」은 유튜브·AI를 차단한 상태로, 「관찰만 하기」는 막지 않고 화면과 사용 앱만 보면서 시작해요. 어느 쪽이든 수업 중에 버튼으로 바꿀 수 있고, 50분이 지나면 자동으로 끝나요.</div>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;align-items:stretch">
-          <button class="primary big" id="btnStart">▶ 수업 시작</button>
-          <button class="big" id="btnObserve" title="유튜브·AI를 막지 않고, 화면과 사용 앱만 봐요">👀 관찰만 하기로 시작</button>
+          <button class="primary big" id="btnStart"><svg class="ic ic-lg" viewBox="0 0 24 24"><polygon points="7 4 20 12 7 20 7 4" fill="currentColor" stroke="none"></polygon></svg><span>수업 시작</span></button>
+          <button class="big" id="btnObserve" title="유튜브·AI를 막지 않고, 화면과 사용 앱만 봐요"><svg class="ic ic-lg" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg><span>관찰만 하기로 시작</span></button>
         </div>
       </div>
       <div id="idleAlert" class="alertline hidden"></div>
-      <div class="form-row"><button id="btnLastReport" class="hidden">📋 지난 수업 기록 보기</button><button id="btnPastSubs">📥 지난 제출물 (7일)</button></div>
+      <div class="form-row"><button id="btnLastReport" class="hidden"><svg class="ic" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><rect x="9" y="3" width="6" height="4" rx="1"></rect><path d="M9 12h6M9 16h4"></path></svg><span>지난 수업 기록 보기</span></button><button id="btnPastSubs"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg><span>지난 제출물 (7일)</span></button></div>
       <table class="roster-table">
         <thead><tr><th>번호</th><th>이름</th><th>태블릿</th><th>마지막 확인</th></tr></thead>
         <tbody id="idleRoster"></tbody>
@@ -841,24 +890,25 @@
           <button class="toggle" id="tgHand" title="켜면 학생 태블릿 오른쪽에 ✋ 질문 버튼이 떠요">✋ 질문 받기</button>
           <button class="toggle" id="tgSub" title="켜면 학생 태블릿 오른쪽에 📤 제출 버튼이 떠요">📤 제출 받기</button>
           <span class="spacer"></span>
-          <button id="btnCapReq" title="화면 공유를 허용하지 않은 학생에게 다시 요청">📸 화면 공유 다시 요청</button>
+          <button id="btnCapReq" title="화면 공유를 허용하지 않은 학생에게 다시 요청"><svg class="ic" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg><span>화면 공유 다시 요청</span></button>
           <button class="danger" id="btnEnd">수업 종료</button>
         </div>
         <div class="crow">
           <div class="linkbox">
             <input id="linkUrl" placeholder="학생 태블릿에서 바로 열 주소 (예: https://...)">
-            <button id="btnLinkAll" class="primary">🔗 전체에 열기</button>
+            <button id="btnLinkAll" class="primary"><svg class="ic" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l2.5-2.5a5 5 0 0 0-7.1-7.1L11.5 5.3"></path><path d="M14 11a5 5 0 0 0-7.5-.5L4 13a5 5 0 0 0 7.1 7.1l1.4-1.4"></path></svg><span>전체에 열기</span></button>
             <button id="btnLinkSel">선택 학생에게</button>
-            <button id="btnSelClear" class="hidden" title="체크한 학생을 한 번에 모두 풀어요 (Esc 키도 돼요)">✕ 선택 해제</button>
+            <button id="btnSelClear" class="hidden" title="체크한 학생을 한 번에 모두 풀어요 (Esc 키도 돼요)">선택 해제</button>
           </div>
-          <button class="toggle" id="tgFocus" title="학생이 다른 앱으로 나가면 보낸 링크 화면으로 되돌려요">🎯 집중 모드</button>
-          <button id="btnMsg" title="선택한 학생(없으면 전체) 태블릿에 메시지를 6초 동안 크게 띄워요">💬 메시지 보내기</button>
-          <button id="btnFile" title="이미지·PDF를 학생 태블릿에 바로 띄워요 (10MB까지)">📎 자료 보내기</button>
-          <button id="btnSubs" title="학생들이 보낸 과제 사진">📥 제출함</button>
+          <button class="toggle" id="tgFocus" title="학생이 다른 앱으로 나가면 보낸 링크 화면으로 되돌려요">집중 모드</button>
+          <button id="btnMsg" title="선택한 학생(없으면 전체) 태블릿에 메시지를 6초 동안 크게 띄워요"><svg class="ic" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"></path></svg><span>메시지 보내기</span></button>
+          <button id="btnFile" title="이미지·PDF를 학생 태블릿에 바로 띄워요 (10MB까지)"><svg class="ic" viewBox="0 0 24 24"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 1 1 5.7 5.7l-9.2 9.2a2 2 0 1 1-2.8-2.8l8.5-8.5"></path></svg><span>자료 보내기</span></button>
+          <button id="btnSubs" title="학생들이 보낸 과제 사진"><svg class="ic" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"></path></svg><span>제출함</span></button>
           <input type="file" id="fileInput" accept="image/*,application/pdf" class="hidden">
         </div>
         <div class="tips">
-          💡 <b>유튜브 링크</b>는 유튜브를 차단 중이어도 열려요 · <b>🎯 집중 모드</b>를 켜면 다른 앱으로 나간 학생을 보낸 링크로 되돌려요 · 창을 닫은 학생이 있으면 <b>같은 링크를 다시 보내면</b> 돼요 · 몇 명만 보내려면 칸 왼쪽 위 ☐ 체크
+          <svg class="ic" style="color:var(--blue)" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01M12 12v4"></path></svg>
+          <span><b>유튜브 링크</b>는 유튜브를 차단 중이어도 열려요 · <b>집중 모드</b>를 켜면 다른 앱으로 나간 학생을 보낸 링크로 되돌려요 · 창을 닫은 학생이 있으면 <b>같은 링크를 다시 보내면</b> 돼요 · 몇 명만 보내려면 칸 왼쪽 위 체크</span>
         </div>
       </div>
       <div class="layout">
@@ -882,15 +932,15 @@
       <h2 id="liveTitle"></h2>
       <span class="muted" id="liveSub">실시간 보기 · 1초마다 갱신</span>
       <span class="spacer"></span>
-      <button id="btnPresent" class="primary" style="font-size:16px">📺 크게 띄우기 (TV)</button>
+      <button id="btnPresent" class="primary" style="font-size:15px"><svg class="ic ic-lg" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2.5"></rect><path d="M8 21h8M12 18v3"></path></svg><span>크게 띄우기 (TV)</span></button>
       <button id="btnLiveClose">닫기</button>
     </div>
     <div class="form-row" id="liveMsgRow">
       <span class="muted">이 학생에게:</span>
     </div>
-    <div id="liveNoCap" class="hidden" style="margin:10px 0;padding:14px 16px;border-radius:12px;background:#fff7ed;border:1px solid #fdba74;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <div id="liveNoCap" class="hidden" style="margin:10px 0;padding:14px 16px;border-radius:14px;background:#fff7ed;border:1px solid #fdba74;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
       <span style="font-weight:700;color:#9a3412">이 학생은 화면 공유가 꺼져 있어서 화면이 보이지 않아요.</span>
-      <button id="btnLiveCapReq" class="primary">📸 화면 공유 요청 보내기</button>
+      <button id="btnLiveCapReq" class="primary"><svg class="ic" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg><span>화면 공유 요청 보내기</span></button>
       <span class="muted" style="font-size:13px">학생 태블릿에 창이 뜨면 「전체 화면 → 시작」을 누르게 해 주세요.</span>
     </div>
     <img id="liveImg" class="live-img" alt="">
@@ -905,12 +955,12 @@
 <div id="mAllow" class="modal hidden">
   <div class="sheet" style="max-width:860px">
     <div class="top">
-      <h2>✅ 허용할 앱 고르기</h2>
+      <h2><svg class="ic ic-lg" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"></path><circle cx="12" cy="12" r="9"></circle></svg>허용할 앱 고르기</h2>
       <span class="spacer"></span>
       <button id="btnAllowClose">닫기</button>
     </div>
     <p class="muted">체크한 앱만 쓸 수 있고, 나머지 앱은 열면 바로 튕겨요. 「수업 관리」, 홈 화면, 선생님이 보낸 링크는 항상 열려요.<br>목록은 이 반 태블릿들에 깔린 앱이에요(숫자는 그 앱이 있는 태블릿 수). 고른 내용은 다음 수업에도 기억해요.</p>
-    <div class="form-row"><button id="btnAllowBrowsers">🌐 인터넷 앱만 빠르게 선택</button><button id="btnAllowNone">모두 해제</button></div>
+    <div class="form-row"><button id="btnAllowBrowsers"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"></path></svg><span>인터넷 앱만 빠르게 선택</span></button><button id="btnAllowNone">모두 해제</button></div>
     <div class="applist" id="allowList"></div>
     <div class="form-row"><button class="primary" id="btnAllowSave">이 앱들만 허용하기</button><span class="muted" id="allowInfo"></span></div>
   </div>
@@ -920,10 +970,10 @@
 <div id="mReport" class="modal hidden">
   <div class="sheet">
     <div class="top noprint">
-      <h2>📋 수업 기록</h2>
+      <h2><svg class="ic ic-lg" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><rect x="9" y="3" width="6" height="4" rx="1"></rect><path d="M9 12h6M9 16h4"></path></svg>수업 기록</h2>
       <span class="spacer"></span>
-      <button id="btnReportCsv">⬇ 엑셀로 저장 (CSV)</button>
-      <button id="btnReportPrint">🖨 인쇄</button>
+      <button id="btnReportCsv"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg><span>엑셀로 저장 (CSV)</span></button>
+      <button id="btnReportPrint"><svg class="ic" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg><span>인쇄</span></button>
       <button id="btnReportClose" class="primary">닫기</button>
     </div>
     <div class="print-target-report" id="reportBody"></div>
@@ -934,9 +984,9 @@
 <div id="mSubs" class="modal hidden">
   <div class="sheet">
     <div class="top">
-      <h2 id="subsTitle">📥 제출함</h2>
+      <h2 id="subsTitle">제출함</h2>
       <span class="spacer"></span>
-      <button id="btnSubsZip" class="primary">⬇ 전체 내려받기 (zip)</button>
+      <button id="btnSubsZip" class="primary"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg><span>전체 내려받기 (zip)</span></button>
       <button id="btnSubsClose">닫기</button>
     </div>
     <p class="muted" id="subsInfo"></p>
@@ -950,8 +1000,8 @@
     <div class="top">
       <h2 id="viewTitle"></h2>
       <span class="spacer"></span>
-      <button id="btnViewDel" class="danger">🗑 지우기</button>
-      <button id="btnViewDown">⬇ 내려받기</button>
+      <button id="btnViewDel" class="danger"><svg class="ic" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path></svg><span>지우기</span></button>
+      <button id="btnViewDown"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg><span>내려받기</span></button>
       <button id="btnViewClose" class="primary">닫기</button>
     </div>
     <img id="viewImg" class="viewimg" alt="">
@@ -962,7 +1012,7 @@
 <div id="mPast" class="modal hidden">
   <div class="sheet" style="max-width:640px">
     <div class="top">
-      <h2>📥 지난 제출물</h2>
+      <h2><svg class="ic ic-lg" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"></path></svg>지난 제출물</h2>
       <span class="spacer"></span>
       <button id="btnPastClose">닫기</button>
     </div>
@@ -975,7 +1025,7 @@
 <div id="mMsg" class="modal hidden">
   <div class="sheet" style="max-width:620px">
     <div class="top">
-      <h2>💬 메시지 보내기</h2>
+      <h2><svg class="ic ic-lg" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"></path></svg>메시지 보내기</h2>
       <span class="spacer"></span>
       <button id="btnMsgClose">닫기</button>
     </div>
@@ -993,7 +1043,7 @@
 <div id="mHelp" class="modal hidden">
   <div class="sheet help">
     <div class="top">
-      <h2>❓ 사용법</h2>
+      <h2><svg class="ic ic-lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.2a2.5 2.5 0 0 1 4.8.9c0 1.7-2.3 2.2-2.3 3.4"></path><circle cx="12" cy="17" r="0.6" fill="currentColor"></circle></svg>사용법</h2>
       <span class="spacer"></span>
       <button id="btnHelpClose" class="primary">닫기</button>
     </div>
@@ -1092,7 +1142,7 @@
       <button data-at="pin" style="display:none">비밀번호</button>
       <button data-at="devices">등록된 태블릿</button>
       <button data-at="guide">설치 안내</button>
-      <button data-at="year">🗓️ 새 학년 준비</button>
+      <button data-at="year"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2.5"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg><span>새 학년 준비</span></button>
     </div>
 
     <div data-ap="roster">
@@ -1154,11 +1204,11 @@
       </div>
       <p style="margin:12px 0 6px">지우고 나면 학생 태블릿(앱 2.2 이상)이 5분 안에 스스로 알아채고 <b>등록 화면</b>으로 돌아가요. 새 학년에 <b>새 명단을 넣고</b> 아이들이 앱을 열어 반·번호·이름만 넣으면 돼요. QR도 다시 찍을 필요 없어요.</p>
       <div class="form-row">
-        <button id="btnYearBackup">⬇ 지우기 전에 올해 명단 내려받기 (CSV)</button>
+        <button id="btnYearBackup"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg><span>지우기 전에 올해 명단 내려받기 (CSV)</span></button>
       </div>
       <div class="form-row">
         <input id="yrConfirm" placeholder="확인: 「새 학년」 입력" style="min-width:220px">
-        <button class="danger" id="btnYearReset">🗓️ 모두 지우고 새 학년 준비</button>
+        <button class="danger" id="btnYearReset"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2.5"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg><span>모두 지우고 새 학년 준비</span></button>
       </div>
       <p class="muted" id="yrInfo"></p>
     </div>
@@ -1179,7 +1229,7 @@
         <p class="muted" style="margin-top:12px">이 앱은 선생님이 「수업 시작」을 누른 수업 시간에만 동작해요. 쉬는 시간과 방과 후에는 화면이나 사용 기록을 보내지 않아요.</p>
         <p class="muted" id="apkUrlText" style="word-break:break-all;font-size:13px"></p>
       </div>
-      <div class="form-row noprint"><button id="btnPrint">🖨 인쇄하기</button></div>
+      <div class="form-row noprint"><button id="btnPrint"><svg class="ic" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg><span>인쇄하기</span></button></div>
     </div>
   </div>
 </div>
@@ -1205,6 +1255,37 @@ const GRADE = 6, CLASSES = [1, 2, 3, 4, 5], SESSION_MIN = 50, MAX_NUM = 30;
 const APK_URL = "https://github.com/phk6601-ship-it/table-check/releases/download/app/class-guard.apk";
 
 const $ = s => document.querySelector(s);
+/* 통일된 라인 SVG 아이콘 (Apple SF Symbols 톤) */
+const SVG_PATHS = {
+  clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9 2h6"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  ban: '<circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/>',
+  play: '<polygon points="7 4 20 12 7 20 7 4" fill="currentColor" stroke="none"/>',
+  bot: '<rect x="5" y="7" width="14" height="11" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01"/>',
+  gamepad: '<rect x="3" y="8" width="18" height="10" rx="4"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01"/>',
+  checkCircle: '<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>',
+  hand: '<path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 0 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-5.9-2.5L3.3 16a2 2 0 0 1 3-2.6L8 15"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+  target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l2.5-2.5a5 5 0 0 0-7.1-7.1L11.5 5.3"/><path d="M14 11a5 5 0 0 0-7.5-.5L4 13a5 5 0 0 0 7.1 7.1l1.4-1.4"/>',
+  x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+  bellOff: '<path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.9 17.9 0 0 1 18 8A6 6 0 0 0 9.33 2.6"/><path d="M6.26 6.26A5.9 5.9 0 0 0 6 8c0 7-3 9-3 9h14"/><line x1="2" y1="2" x2="22" y2="22"/>',
+  volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>',
+  tablet: '<rect x="5" y="2" width="14" height="20" rx="2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/>'
+};
+const icSvg = (k, cls = "ic") => SVG_PATHS[k] ? `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${SVG_PATHS[k]}</svg>` : "";
+function setBtn(el, iconKey, text) {
+  if (!el) return;
+  const sig = `${iconKey || ""}|${text}`;
+  if (el.dataset.icSig === sig) return;
+  el.dataset.icSig = sig;
+  el.innerHTML = icSvg(iconKey);
+  const sp = document.createElement("span");
+  sp.textContent = text;
+  el.appendChild(sp);
+}
 const show = id => { for (const v of ["vLogin", "vDenied", "vApp"]) $("#" + v).classList.toggle("hidden", v !== id); };
 const ekey = e => String(e || "").toLowerCase().replace(/\./g, ",");
 const norm = s => String(s || "").replace(/\s+/g, "");
@@ -1302,7 +1383,8 @@ function renderTabs() {
     b.textContent = `${GRADE}-${c}`;
     if (isActive(s)) {
       const sm = document.createElement("small");
-      sm.textContent = isMine(s) ? "🟢 내 수업" : "🟢 " + (s.teacherName || "수업 중");
+      sm.innerHTML = '<span class="live-dot"></span>';
+      sm.appendChild(document.createTextNode(isMine(s) ? "내 수업" : (s.teacherName || "수업 중")));
       b.appendChild(sm);
     }
     b.onclick = () => selectClass(c);
@@ -1398,10 +1480,17 @@ function renderIdle() {
     if (!st) tr.className = "none";
     const name = rosterOf(cur)[n] || (st && st.name) || "";
     if (st) installed++;
-    const tabletText = !st ? "— 미등록" : stale ? "🔴 연결 안 됨 (앱 삭제·꺼짐·와이파이?)" : `✅ 등록됨 ${st.model ? "(" + st.model + ")" : ""}`;
-    for (const v of [n, name, tabletText, st && st.seen ? ago(now() - st.seen) : "-"]) {
-      const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
-    }
+    const tdNum = document.createElement("td"); tdNum.textContent = n;
+    const tdName = document.createElement("td"); tdName.textContent = name;
+    const tdTab = document.createElement("td");
+    const stWrap = document.createElement("span"); stWrap.className = "status-inline";
+    const stDot = document.createElement("span");
+    stDot.className = "sum-dot " + (!st ? "none" : stale ? "bad" : "ok");
+    const stTxt = document.createElement("span");
+    stTxt.textContent = !st ? "미등록" : stale ? "연결 안 됨 (앱 삭제·꺼짐·와이파이?)" : `등록됨${st.model ? " (" + st.model + ")" : ""}`;
+    stWrap.append(stDot, stTxt); tdTab.appendChild(stWrap);
+    const tdSeen = document.createElement("td"); tdSeen.textContent = st && st.seen ? ago(now() - st.seen) : "-";
+    tr.append(tdNum, tdName, tdTab, tdSeen);
     tb.appendChild(tr);
   }
   $("#idleTitle").textContent = `${GRADE}학년 ${cur}반 · 태블릿 ${installed}/${nums.length}대 등록`;
@@ -1418,22 +1507,22 @@ function renderIdle() {
 
 function renderControls(s) {
   const left = Math.max(0, s.endsAt - now());
-  $("#timer").textContent = `⏱ ${String(Math.floor(left / 60000)).padStart(2, "0")}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")} 남음`;
-  const tg = (id, on, onText, offText) => { const b = $(id); b.classList.toggle("on", !!on); b.textContent = on ? onText : offText; };
-  tg("#tgLock", s.lock, "🔒 잠금 중 (누르면 풀기)", "🔒 전체 잠금");
-  tg("#tgYt", s.blockYt, "🚫 유튜브 차단 중", "▶ 유튜브 허용 중");
-  tg("#tgAi", s.blockAi, "🤖 AI 차단 중", "🤖 AI 허용 중");
-  tg("#tgFocus", s.focus, "🎯 집중 모드 켜짐", "🎯 집중 모드");
-  tg("#tgGame", s.blockGame, "🎮 게임 차단 중", "🎮 게임 허용 중");
-  tg("#tgHand", s.handOn, "✋ 질문 받는 중 (누르면 끄기)", "✋ 질문 받기");
-  tg("#tgSub", s.submitOn, "📤 제출 받는 중 (누르면 끄기)", "📤 제출 받기");
-  tg("#tgAllow", s.allowOnly, `✅ 허용 앱만 (${(s.allowApps || "").split(",").filter(Boolean).length}개)`, "✅ 허용 앱만");
-  $("#btnLinkSel").textContent = selected.size ? `🔗 선택 ${selected.size}명에게 열기` : "선택 학생에게";
+  setBtn($("#timer"), "clock", `${String(Math.floor(left / 60000)).padStart(2, "0")}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")} 남음`);
+  const tg = (id, on, onIcon, offIcon, onText, offText) => { const b = $(id); b.classList.toggle("on", !!on); setBtn(b, on ? onIcon : offIcon, on ? onText : offText); };
+  tg("#tgLock", s.lock, "lock", "lock", "잠금 중 (누르면 풀기)", "전체 잠금");
+  tg("#tgYt", s.blockYt, "ban", "play", "유튜브 차단 중", "유튜브 허용 중");
+  tg("#tgAi", s.blockAi, "bot", "bot", "AI 차단 중", "AI 허용 중");
+  tg("#tgFocus", s.focus, "target", "target", "집중 모드 켜짐", "집중 모드");
+  tg("#tgGame", s.blockGame, "gamepad", "gamepad", "게임 차단 중", "게임 허용 중");
+  tg("#tgHand", s.handOn, "hand", "hand", "질문 받는 중 (누르면 끄기)", "질문 받기");
+  tg("#tgSub", s.submitOn, "upload", "upload", "제출 받는 중 (누르면 끄기)", "제출 받기");
+  tg("#tgAllow", s.allowOnly, "checkCircle", "checkCircle", `허용 앱만 (${(s.allowApps || "").split(",").filter(Boolean).length}개)`, "허용 앱만");
+  setBtn($("#btnLinkSel"), selected.size ? "link" : "", selected.size ? `선택 ${selected.size}명에게 열기` : "선택 학생에게");
   // 학생을 고르면 「선택 학생에게」가 파란 버튼이 되고, Enter도 그 학생들에게만 보내요
   $("#btnLinkSel").classList.toggle("primary", selected.size > 0);
   $("#btnLinkAll").classList.toggle("primary", selected.size === 0);
   $("#btnSelClear").classList.toggle("hidden", selected.size === 0);
-  $("#btnSelClear").textContent = `✕ 선택 해제 (${selected.size}명)`;
+  setBtn($("#btnSelClear"), "x", `선택 해제 (${selected.size}명)`);
 }
 
 /* 체크한 학생 한 번에 풀기 */
@@ -1466,7 +1555,7 @@ function levelOf(st, s) {
   if (st.dex) badges.push(["r", "🖥️ DeX 켬"]);
   if (st.locked) badges.push(["", "잠김"]);
   const lvl = badges.some(b => b[0] === "r") ? "warn" : badges.some(b => b[0] === "o") ? "warn" : "ok";
-  return [lvl, st.app ? "📱 " + st.app : "", badges];
+  return [lvl, st.app ? st.app : "", badges];
 }
 
 function renderGrid() {
@@ -1483,7 +1572,7 @@ function renderGrid() {
       el.className = "card";
       el.innerHTML = '<input type="checkbox" class="pick" title="링크 보낼 학생 선택"><div class="shot"><span>사진 없음</span></div><div class="info"><div class="row1"><span class="dot"></span><span class="num"></span><span class="name"></span></div><div class="app"></div><div class="badges"></div></div>';
       const hb = document.createElement("button");
-      hb.className = "handbadge hidden"; hb.textContent = "✋ 질문"; hb.title = "누르면 확인 처리돼요";
+      hb.className = "handbadge hidden"; hb.innerHTML = icSvg("hand", "ic ic-sm") + "<span>질문</span>"; hb.title = "누르면 확인 처리돼요";
       hb.onclick = ev => { ev.stopPropagation(); update(ref(db, `classes/${cur}/status/${n}`), { hand: null }); };
       el.appendChild(hb);
       el.querySelector(".pick").onclick = ev => {
@@ -1508,11 +1597,13 @@ function renderGrid() {
     if (hasHand) hands++;
     el.querySelector(".num").textContent = n;
     el.querySelector(".name").textContent = name;
-    el.querySelector(".app").textContent = desc;
+    const appEl = el.querySelector(".app");
+    if (desc) setBtn(appEl, "tablet", desc);
+    else { appEl.dataset.icSig = ""; appEl.textContent = ""; }
     const bx = el.querySelector(".badges"); bx.innerHTML = "";
     for (const [k, t] of badges) { const b = document.createElement("span"); b.className = "badge " + k; b.textContent = t; bx.appendChild(b); }
     const subCount = Object.keys((subsData && subsData[n]) || {}).length;
-    if (subCount) { const b = document.createElement("span"); b.className = "badge subbadge"; b.textContent = `📤 ${subCount}`; bx.appendChild(b); }
+    if (subCount) { const b = document.createElement("span"); b.className = "badge subbadge"; b.innerHTML = icSvg("upload", "ic ic-sm") + `<span>${subCount}</span>`; bx.appendChild(b); }
     const th = thumbs[n];
     const shot = el.querySelector(".shot");
     if (th && th.img && th.ts >= s.startedAt) {
@@ -1530,15 +1621,15 @@ function renderGrid() {
     if (lvl !== "wait" && lvl !== "none") prevLevel[n] = lvl;
   }
   for (const [n, el] of cards) if (!seen.has(n)) { el.remove(); cards.delete(n); }
-  $("#summary").innerHTML = `<span>전체 <b>${nums.length}</b>명</span><span>🟢 정상 <b>${ok}</b></span><span>🟠 확인 필요 <b>${warn}</b></span><span>🔴 끊김 <b>${bad}</b></span>${none ? `<span>⚪ 미등록 <b>${none}</b></span>` : ""}${hands ? `<span style="color:#b45309">✋ 질문 <b>${hands}</b></span>` : ""}`;
+  $("#summary").innerHTML = `<span class="sum-item">전체 <b>${nums.length}</b>명</span><span class="sum-item"><span class="sum-dot ok"></span>정상 <b>${ok}</b></span><span class="sum-item"><span class="sum-dot warn"></span>확인 필요 <b>${warn}</b></span><span class="sum-item"><span class="sum-dot bad"></span>끊김 <b>${bad}</b></span>${none ? `<span class="sum-item"><span class="sum-dot none"></span>미등록 <b>${none}</b></span>` : ""}${hands ? `<span class="sum-item" style="color:var(--orange)">${icSvg("hand", "ic ic-sm")}질문 <b>${hands}</b></span>` : ""}`;
   if (liveNum && statuses[liveNum]) $("#liveSub").textContent = "실시간 보기 · " + (levelOf(statuses[liveNum], s)[1] || "");
 }
 
 /* 알림 목록 */
 let actx = null;
-const SOUND_MODES = [["important", "🔔 소리: 중요한 것만"], ["off", "🔕 소리: 끔"], ["all", "🔊 소리: 전부"]];
+const SOUND_MODES = [["important", "bell", "소리: 중요한 것만"], ["off", "bellOff", "소리: 끔"], ["all", "volume", "소리: 전부"]];
 let soundMode = (() => { try { return localStorage.getItem("cg_sound") || "important"; } catch { return "important"; } })();
-function showSound() { const m = SOUND_MODES.find(x => x[0] === soundMode) || SOUND_MODES[0]; $("#btnSound").textContent = m[1]; }
+function showSound() { const m = SOUND_MODES.find(x => x[0] === soundMode) || SOUND_MODES[0]; setBtn($("#btnSound"), m[1], m[2]); }
 showSound();
 $("#btnSound").onclick = () => {
   const i = SOUND_MODES.findIndex(x => x[0] === soundMode);
@@ -1920,17 +2011,17 @@ function subTotal(d) { return Object.values(d || {}).reduce((a, v) => a + Object
 function updateSubsButton() {
   const total = subTotal(subsData);
   const who = Object.keys(subsData || {}).length;
-  $("#btnSubs").textContent = total ? `📥 제출함 (${who}명 · ${total}개)` : "📥 제출함";
+  setBtn($("#btnSubs"), "inbox", total ? `제출함 (${who}명 · ${total}개)` : "제출함");
 }
 $("#btnSubs").onclick = () => {
   const s = sessions[cur];
-  Object.assign(subsView, { c: cur, sid: s.startedAt, data: subsData, live: true, title: `📥 제출함 · ${GRADE}학년 ${cur}반 (지금 수업)` });
+  Object.assign(subsView, { c: cur, sid: s.startedAt, data: subsData, live: true, title: `제출함 · ${GRADE}학년 ${cur}반 (지금 수업)` });
   renderSubs(); $("#mSubs").classList.remove("hidden");
 };
 function renderSubs() {
   if (subsView.live) subsView.data = subsData;
   const d = subsView.data || {}, c = subsView.c;
-  $("#subsTitle").textContent = subsView.title;
+  setBtn($("#subsTitle"), "inbox", subsView.title);
   const numSet = new Set(Object.keys(rosterOf(c)));
   Object.keys(d).forEach(n => numSet.add(n));
   const nums = [...numSet].map(Number).sort((a, b) => a - b).map(String);
@@ -2041,7 +2132,7 @@ $("#btnPastSubs").onclick = async () => {
     const btn = document.createElement("button"); btn.textContent = "열기";
     btn.onclick = async () => {
       const data = (await get(ref(db, `classes/${c}/subs/${sid}`))).val() || {};
-      Object.assign(subsView, { c, sid: Number(sid), data, live: false, title: `📥 ${GRADE}학년 ${c}반 제출물 · ${sp.textContent}` });
+      Object.assign(subsView, { c, sid: Number(sid), data, live: false, title: `${GRADE}학년 ${c}반 제출물 · ${sp.textContent}` });
       $("#mPast").classList.add("hidden");
       renderSubs(); $("#mSubs").classList.remove("hidden");
     };
